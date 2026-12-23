@@ -1,0 +1,27 @@
+{
+  "topology_name": "Broken 3-Site Deployment (Before Audit)",
+  "sites": [
+    {
+      "site": "Site-A-HQ-Core",
+      "workload": "1.8 Gbps NAT + Stateful Firewall + 120 WireGuard Tunnels",
+      "platform": "CRS326-24G-2S+",
+      "required_l2_gbps": 10,
+      "required_l3_mbps": 1800
+    },
+    {
+      "site": "Site-B-Cloud-VPN",
+      "workload": "850 Mbps Cloud Site-to-Site WireGuard + BGP Gateway",
+      "platform": "CHR",
+      "chr_license": "Free",
+      "required_l2_gbps": 0,
+      "required_l3_mbps": 850
+    },
+    {
+      "site": "Site-C-Access-Floor",
+      "workload": "24-Port Office Layer 2 VLAN Switching (14 Gbps local)",
+      "platform": "CRS326-24G-2S+",
+      "required_l2_gbps": 14,
+      "required_l3_mbps": 0
+    }
+  ]
+}
