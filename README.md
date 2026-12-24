@@ -19,4 +19,10 @@ Official hands-on lab repository for **MikroTik CHR & RouterOS: From Basics to A
   - `challenge/` — Stage 3 Capstone Mini-Challenge: Repair a broken 3-switch campus (`core-1`, `core-2`, `acc-1`) with hijacked RSTP root, blocked inter-core links, and open access ports
   - `solution/` — Resilient Campus Core `.rsc` configs (`bond-core` 802.3ad LACP, deterministic RSTP root hierarchy, DHCP/IGMP Snooping, `horizon=1`, `bpdu-guard=yes`) and live 8-check verifier `verify_stage03.py`
 
+- **Stage 4 — 802.1Q VLANs, Inter-VLAN Routing & Wireless (CAPsMAN)** (`stage-04-vlans-wifi/`)
+  - `stage04_vlans_wifi_cheatsheet.pdf` — Printable 1-page Stage 4 VLANs, Inter-VLAN Firewall & CAPsMAN v7 Cheat Sheet
+  - `challenge/` — Stage 4 Capstone Mini-Challenge: Rescue a broken 3-node multi-VLAN campus (`campus-gw`, `campus-sw`, `campus-clients`) with missing IoT trunk VLAN, unhardened switchports, wide-open inter-VLAN routing, and exposed CAPsMAN
+  - `solution/` — Hardened 4-VLAN campus `.rsc` configs (802.1Q access/trunk/AP hybrid, DHCP, NAT, stateful L3 firewall isolation, 5 modular `wifi-qcom` layers + CAPsMAN v7 locked to `vlan99-mgmt` with auto TLS certs)
+  - `verify_stage04.py` — Live 10-check automated campus verifier
+
 *(Additional stages will be added serially as the course progresses.)*
