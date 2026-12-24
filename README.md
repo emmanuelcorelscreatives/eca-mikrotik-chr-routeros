@@ -25,4 +25,10 @@ Official hands-on lab repository for **MikroTik CHR & RouterOS: From Basics to A
   - `solution/` — Hardened 4-VLAN campus `.rsc` configs (802.1Q access/trunk/AP hybrid, DHCP, NAT, stateful L3 firewall isolation, 5 modular `wifi-qcom` layers + CAPsMAN v7 locked to `vlan99-mgmt` with auto TLS certs)
   - `verify_stage04.py` — Live 10-check automated campus verifier
 
+- **Stage 5 — IPv4, DHCP, DNS & NAT (Complete Small-Office & ISP Edge Build)** (`stage-05-ipv4-dhcp-dns-nat/`)
+  - `stage05_ipv4_dhcp_dns_nat_cheatsheet.pdf` — Printable 1-page Stage 5 IPv4, DHCP, DNS & NAT Cheat Sheet
+  - `challenge/` — Stage 5 Capstone Mini-Challenge: Rescue a broken 4-node small-office & ISP edge lab (`isp-edge`, `office-gw`, `office-lan`, `app-server`) with broken `arp=reply-only`, missing DHCP `add-arp=yes` & relay, disabled DNS/split-horizon, broken Source/Destination/Hairpin NAT, and missing RFC 6598 CGNAT port blocks
+  - `solution/` — Complete verified RouterOS v7 `.rsc` configs combining ARP hardening, DHCP + Relay, Split-Horizon DNS, deterministic `src-nat`, `dst-nat`, Hairpin NAT, and RFC 6598 CGNAT port blocks (`20000-21999`)
+  - `verify_stage05.py` — Live 10-check automated Stage 5 verifier
+
 *(Additional stages will be added serially as the course progresses.)*
