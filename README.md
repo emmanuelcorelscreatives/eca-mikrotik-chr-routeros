@@ -1,5 +1,8 @@
 # MikroTik CHR & RouterOS: From Basics to Advanced Networking
 
+> **Copy-Pasteable RouterOS v7 Commands & Line-by-Line Config Walkthrough:** Read [COMMANDS_AND_CODE_GUIDE.md](./COMMANDS_AND_CODE_GUIDE.md) for every exact RouterOS v7 command, `.rsc` configuration block, and line-by-line explanation across all published stages so you never have to retype configs from video.
+
+
 Official hands-on lab repository for **MikroTik CHR & RouterOS: From Basics to Advanced Networking** by **Emmanuel Corels** (**Emmanuel Corels Academy**, www.emmanuelcorels.com).
 
 ## Course Structure
