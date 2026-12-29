@@ -5,6 +5,8 @@
 
 Official hands-on lab repository for **MikroTik CHR & RouterOS: From Basics to Advanced Networking** by **Emmanuel Corels** (**Emmanuel Corels Academy**, www.emmanuelcorels.com).
 
+> **Copy-Paste Command Reference:** Start here → **[COMMANDS_AND_EXPLANATIONS.md](COMMANDS_AND_EXPLANATIONS.md)** (and printable **[COMMANDS_AND_EXPLANATIONS.pdf](COMMANDS_AND_EXPLANATIONS.pdf)**) — verified RouterOS v7 commands and concise line-by-line *how-and-why* explanations for **Lessons 1–26**.
+
 ## Course Structure
 
 - **Stage 1 — Networking Fundamentals & MikroTik Ecosystem** (`stage-01-foundations/`)
@@ -34,4 +36,7 @@ Official hands-on lab repository for **MikroTik CHR & RouterOS: From Basics to A
   - `solution/` — Complete verified RouterOS v7 `.rsc` configs combining ARP hardening, DHCP + Relay, Split-Horizon DNS, deterministic `src-nat`, `dst-nat`, Hairpin NAT, and RFC 6598 CGNAT port blocks (`20000-21999`)
   - `verify_stage05.py` — Live 10-check automated Stage 5 verifier
 
-*(Additional stages will be added serially as the course progresses.)*
+- **Stage 6 — Stateful Firewall, Threat Defense & Device Hardening** (`stage-06-stateful-firewall/`)
+  - `lesson-26-packet-flow-conntrack/` — Lesson 26 3-node CHR 7.25.3 lab (`lan-client`, `edge-fw`, `wan-host`): failure-first `input` vs `forward` proof, live conntrack 5-tuple & flags, 4-rule stateful forward policy, FastTrack bypass, and Raw table `notrack` (`edge_fw_lesson26.rsc`, `lablib26.py`, `run_gt26.py`)
+
+*(Additional lessons and stages are added serially as the course progresses.)*

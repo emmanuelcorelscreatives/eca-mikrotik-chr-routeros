@@ -1,0 +1,306 @@
+# MikroTik CHR & RouterOS v7: Copy-Paste Commands & Explanations Guide (Lessons 1–26)
+
+**Course:** MikroTik CHR & RouterOS: From Basics to Advanced Networking  
+**Instructor:** Emmanuel Corels — **Emmanuel Corels Academy** (www.emmanuelcorels.com)  
+**RouterOS Version Verified:** 7.25.3 (CHR & RouterBOARD/CRS/CCR equivalents noted)
+
+> Every command below is verified against live labs from Lessons 1–26. Use this guide as your copy-paste reference alongside the video lessons, paying close attention to the **Why & How It Works** notes so you understand every flag before running it in production.
+
+---
+
+## Stage 1 — Networking Fundamentals & MikroTik Ecosystem (Lessons 1–5)
+
+### Lesson 1 — How Networks Work: OSI, TCP/IP, Frames & Packets Explained Live
+```bash
+nc -zv -w 1 127.0.0.1 9999
+printf 'hello' | nc -u -w 1 127.0.0.1 9999
+curl -sS -i http://127.0.0.1:8080/
+ping -c 2 -W 1 172.30.0.1
+```
+- **Why & How It Works:** `nc -zv` tests Layer 4 TCP handshakes (SYN → RST when closed), `nc -u` sends connectionless UDP datagrams, `curl -i` reveals Layer 7 HTTP headers riding inside TCP, and `ping` verifies Layer 3 ICMP reachability and RTT.
+
+### Lesson 2 — IPv4 Addressing, Subnetting, CIDR & VLSM Made Practical
+```bash
+sudo ip netns exec host_a ip -br addr show veth_a
+sudo ip netns exec host_b ip route get 10.10.1.50
+sudo ip netns exec host_b ip addr flush dev veth_b
+sudo ip netns exec host_b ip addr add 10.10.1.150/24 dev veth_b
+sudo ip netns exec host_a ping -c 2 -W 1 10.10.1.150
+```
+- **Why & How It Works:** Mismatched subnet masks (e.g., `/25` vs `/24`) cause one host to treat a peer as off-subnet and send packets to a default gateway instead of ARPing directly. Flushing and setting matching `/24` masks aligns the network/broadcast boundaries immediately.
+
+### Lesson 3 — MAC Addresses, ARP, Switching vs Routing & Default Gateways
+```bash
+ip neigh show
+ip route show
+arping -c 2 -I eth0 10.10.1.1
+```
+- **Why & How It Works:** Within a broadcast domain, hosts resolve next-hop IPv4 addresses to Layer 2 MAC addresses via ARP (`ip neigh`). Across subnets, the Layer 3 IP header stays end-to-end while the Layer 2 Ethernet header is rewritten hop-by-hop at every router.
+
+### Lesson 4 — TCP, UDP, Ports, ICMP & Packet Inspection with Wireshark
+```bash
+curl -v --connect-timeout 2 http://127.0.0.1:8080
+tshark -r captures/01_closed_8080.pcap
+ss -tulnp | grep -E '8080|9998'
+ping -c 2 127.0.0.1
+```
+- **Why & How It Works:** `ss -tulnp` lists every listening TCP/UDP socket and owning PID; `tshark` dissects captured frames so you can confirm the 3-way TCP handshake (`SYN`, `SYN-ACK`, `ACK`) versus immediate `RST, ACK` on closed ports.
+
+### Lesson 5 — Stage 1 Finale: MikroTik Hardware (RB/CRS/CCR) vs CHR & Licensing Levels
+```routeros
+/system/resource/print
+/system/license/print
+/interface/ethernet/switch/print
+```
+- **Why & How It Works:** Use `/system/resource/print` to verify CPU architecture (ARM64/TILE/x86_64) and RAM, `/system/license/print` to check CHR tier (Free 1 Mbps, P1, P10, P-Unlimited) or RouterBOARD Level (L4/L5/L6), and `/interface/ethernet/switch/print` to confirm hardware switch-chip capabilities on CRS/RB devices.
+
+---
+
+## Stage 2 — Deploying CHR, Hardware First-Boot & RouterOS v7 Admin (Lessons 6–10)
+
+### Lesson 6 — Deploying MikroTik CHR v7 on KVM/QEMU, VirtualBox & Cloud Platforms
+```routeros
+/system/identity/set name=chr-lab-01
+/system/resource/print
+/interface/print
+/ip/address/print
+/system/license/print
+```
+- **Why & How It Works:** Always name each router immediately with `/system/identity/set` so multi-node SSH tabs are unmistakable, then verify VirtIO NIC detection (`/interface/print`) and initial DHCP/static management IP (`/ip/address/print`).
+
+### Lesson 7 — First-Boot Access: WinBox, WebFig, SSH, Serial Console & MAC-Telnet
+```routeros
+/ip/service/print
+/ip/service/disable telnet,ftp,www,api
+/ip/service/set ssh,winbox address=10.0.0.0/8
+/tool/mac-server/set allowed-interface-list=LAN
+/tool/mac-server/mac-winbox/set allowed-interface-list=LAN
+```
+- **Why & How It Works:** Disable cleartext management protocols (`telnet`, `ftp`, `www`), restrict `ssh` and `winbox` to trusted management subnets via `address=`, and lock Layer 2 MAC-Telnet / MAC-WinBox to `LAN` only so WAN attackers cannot probe Layer 2 management.
+
+### Lesson 8 — Safe Mode, QuickSet Pitfalls & RouterOS v7 CLI Navigation Mastery
+```routeros
+# Press Ctrl+X in CLI to toggle <SAFE> mode before risky firewall/routing edits
+/ip/firewall/connection/tracking/set enabled=yes
+/ip/firewall/filter/add chain=input action=drop connection-state=new comment="oops-lockout"
+/ip/firewall/filter/print
+/ip/firewall/filter/remove [find comment="oops-lockout"]
+```
+- **Why & How It Works:** Safe Mode (`Ctrl+X`) automatically rolls back uncommitted changes if your management session disconnects (e.g., an accidental `chain=input action=drop` rule). Press `Ctrl+X` again once verified to commit. Never run QuickSet on a customized router—it overwrites manual configs.
+
+### Lesson 9 — RouterOS Packages, Upgrades, RouterBOOT Firmware & Netinstall Recovery
+```routeros
+/system/package/print
+/system/package/update/check-for-updates
+/system/package/update/install
+/system/routerboard/print
+/system/routerboard/upgrade
+/system/reboot
+```
+- **Why & How It Works:** RouterOS software (`/system/package`) and physical hardware RouterBOOT firmware (`/system/routerboard`) upgrade in two distinct steps. Always match firmware to the running RouterOS version after an upgrade, and keep Netinstall on hand for corrupted flash recovery.
+
+### Lesson 10 — Stage 2 Finale: Backups, RSC Exports, RBAC, NTP, Logging & Cloud DDNS
+```routeros
+/system/backup/save name=edge01-before encryption=aes-sha256 password="StrongLabPass!2027"
+/export file=edge01-config show-sensitive
+/user/add name=netadmin group=full password="StrongAdminPass!2027"
+/user/disable admin
+/system/ntp/client/set enabled=yes servers=pool.ntp.org
+/ip/cloud/set ddns-enabled=yes
+/system/logging/action/set remote remote=10.0.2.2 remote-port=514
+```
+- **Why & How It Works:** Binary `.backup` files are hardware-specific and encrypted (always set `aes-sha256`), while `.rsc` text exports are portable and Git-diffable. Replace the default `admin` account with a named RBAC user, sync clocks via NTP for accurate TLS/logs, and ship logs off-box via remote syslog.
+
+---
+
+## Stage 3 — Layer 2 Switching, Bridges, Bonding & Loop Prevention (Lessons 11–15)
+
+### Lesson 11 — RouterOS Bridges, MAC Tables, Switch Chips & L2/L3 Hardware Offload
+```routeros
+/interface/bridge/add name=bridge-lan
+/interface/bridge/port/add bridge=bridge-lan interface=ether2 hw=yes
+/interface/bridge/port/add bridge=bridge-lan interface=ether3 hw=yes
+/interface/bridge/host/print detail
+```
+- **Why & How It Works:** A single hardware-offloaded bridge (`hw=yes`) forwards L2 frames at wire speed in the switch chip instead of punting to the CPU. `/interface/bridge/host/print detail` shows learned MAC addresses, ports, and dynamic vs local flags.
+
+### Lesson 12 — Preventing Layer 2 Loops with RSTP & MSTP on MikroTik
+```routeros
+/interface/bridge/set bridge-ring protocol-mode=rstp priority=0x1000
+/interface/bridge/monitor bridge-ring once
+/interface/bridge/port/monitor [find bridge=bridge-ring] once
+```
+- **Why & How It Works:** Leaving `protocol-mode=none` on a physical ring triggers an instant broadcast storm. Enabling RSTP and explicitly setting the core switch to a lower bridge priority (`0x1000` vs default `0x8000`) guarantees a deterministic root bridge and puts redundant links into `alternate-port` (discarding) until failover.
+
+### Lesson 13 — Link Aggregation: Interface Bonding, 802.3ad LACP & CRS Switch MLAG
+```routeros
+/interface/bonding/add name=bond-core slaves=ether2,ether3 mode=802.3ad lacp-rate=1sec transmit-hash-policy=layer-2-and-3
+/interface/bridge/port/add bridge=bridge-core interface=bond-core
+/interface/bonding/monitor bond-core once
+```
+- **Why & How It Works:** `mode=802.3ad` negotiates LACP dynamically so miswired links fail safely instead of blackholing traffic. `transmit-hash-policy=layer-2-and-3` spreads flows across member links using MAC+IP hashes while preserving per-flow packet order.
+
+### Lesson 14 — Layer 2 Security: Port Isolation, Storm Control, DHCP & IGMP Snooping
+```routeros
+/interface/bridge/set br-access dhcp-snooping=yes igmp-snooping=yes
+/interface/bridge/port/set [find interface=ether2] trusted=yes
+/interface/bridge/port/set [find interface=ether3] edge=yes bpdu-guard=yes horizon=1
+```
+- **Why & How It Works:** `dhcp-snooping=yes` blocks rogue DHCP servers on every untrusted access port (only uplinks get `trusted=yes`). `bpdu-guard=yes` disables access ports that inject rogue BPDUs, and split-horizon (`horizon=1`) prevents peer-to-peer lateral movement between access ports.
+
+### Lesson 15 — Stage 3 Finale: Resilient Multi-Switch Campus Core Architecture
+```routeros
+/interface/bridge/monitor br-campus once without-paging
+/interface/bonding/monitor bond-core once without-paging
+/interface/bridge/port/print detail where bridge=br-campus
+```
+- **Why & How It Works:** Combines deterministic RSTP root hierarchy (`core-1` `0x1000`, `core-2` `0x2000`, `acc-1` `0x8000`), 802.3ad LACP inter-core trunks, DHCP/IGMP Snooping, BPDU Guard, and split-horizon isolation into one verified campus core.
+
+---
+
+## Stage 4 — 802.1Q VLANs, Inter-VLAN Routing & Wireless (CAPsMAN) (Lessons 16–20)
+
+### Lesson 16 — 802.1Q VLAN Fundamentals: Tagged, Untagged & PVID Frames
+```routeros
+/interface/vlan/add name=vlan10-staff vlan-id=10 interface=ether2
+/ip/address/add address=10.10.10.1/24 interface=vlan10-staff
+/tool/sniffer/set filter-interface=ether2 file-name=mismatch.pcap
+/tool/sniffer/start
+```
+- **Why & How It Works:** A tagged 802.1Q subinterface (`vlan-id=10`) inserts a 4-byte VLAN tag; if the peer sends untagged frames, Layer 2 silently drops them. Packet sniffing proves tag presence or mismatch in seconds.
+
+### Lesson 17 — Bridge VLAN Filtering: Access, Trunk, Hybrid & 802.1ad QinQ Ports
+```routeros
+# Lockout-safe order: define ports, VLAN table, and management SVI BEFORE enabling vlan-filtering=yes
+/interface/bridge/add name=br0 vlan-filtering=no
+/interface/bridge/port/add bridge=br0 interface=ether2 frame-types=admit-only-vlan-tagged
+/interface/bridge/port/add bridge=br0 interface=ether3 pvid=10 frame-types=admit-only-untagged-and-priority-tagged
+/interface/bridge/vlan/add bridge=br0 vlan-ids=10 tagged=br0,ether2 untagged=ether3
+/interface/bridge/vlan/add bridge=br0 vlan-ids=99 tagged=br0,ether2
+/interface/vlan/add name=vlan99-mgmt interface=br0 vlan-id=99
+/ip/address/add address=10.99.0.1/24 interface=vlan99-mgmt
+/interface/bridge/set br0 vlan-filtering=yes
+```
+- **Why & How It Works:** Adding `br0` itself as a `tagged` member in `/interface/bridge/vlan` is mandatory whenever the router's CPU (SVI) needs to route or be managed on that VLAN. Turning on `vlan-filtering=yes` last prevents administrative lockout.
+
+### Lesson 18 — Inter-VLAN Routing: Router-on-a-Stick vs L3 Hardware Offloading
+```routeros
+/interface/vlan/add name=vlan10-corp interface=br0 vlan-id=10
+/interface/vlan/add name=vlan20-iot  interface=br0 vlan-id=20
+/ip/address/add address=10.10.10.1/24 interface=vlan10-corp
+/ip/address/add address=10.20.20.1/24 interface=vlan20-iot
+# On CRS3xx/CRS5xx switch chips supporting L3HW:
+# /interface/ethernet/switch/set 0 l3-hw-offloading=yes
+```
+- **Why & How It Works:** Each VLAN SVI gets a gateway IP; RouterOS automatically creates connected routes enabling inter-VLAN routing. On supported CRS3xx/CRS5xx hardware, `l3-hw-offloading=yes` moves inter-VLAN routing from CPU to ASIC wire speed.
+
+### Lesson 19 — RouterOS v7 Wi-Fi (wifi-qcom) & CAPsMAN Multi-SSID VLAN Design
+```routeros
+/interface/wifi/datapath/add name=dp-corp bridge=bridge-campus vlan-id=10
+/interface/wifi/security/add name=sec-corp authentication-types=wpa2-psk,wpa3-psk passphrase="CorpWifiPass!2027"
+/interface/wifi/configuration/add name=cfg-corp ssid="ECA-Corp" datapath=dp-corp security=sec-corp
+/interface/wifi/capsman/set enabled=yes interfaces=vlan99-mgmt ca-certificate=auto certificate=auto
+/interface/wifi/provisioning/add action=create-dynamic-enabled master-configuration=cfg-corp
+```
+- **Why & How It Works:** RouterOS v7 `wifi-qcom` separates configuration into modular profiles (`datapath`, `security`, `channel`, `configuration`, `provisioning`). Binding CAPsMAN strictly to `vlan99-mgmt` with auto TLS certificates keeps AP control traffic off user VLANs.
+
+### Lesson 20 — Stage 4 Finale: Segmented Corporate, Guest & IoT Campus Network
+```routeros
+/interface/list/add name=MGMT
+/interface/list/member/add list=MGMT interface=vlan99-mgmt
+/ip/firewall/filter/add chain=forward in-interface=vlan30-iot out-interface=vlan10-corp action=drop comment="Block-IoT-to-Corp"
+/ip/firewall/filter/add chain=forward in-interface=vlan20-guest out-interface-list=!WAN action=drop comment="Guest-Internet-Only"
+```
+- **Why & How It Works:** Combines 802.1Q bridge VLAN filtering, per-VLAN DHCP, CAPsMAN multi-SSID mapping, and stateful Layer 3 isolation so Guest and IoT segments can never reach Corporate or Management networks.
+
+---
+
+## Stage 5 — IPv4 Services, DHCP, DNS & NAT Engineering (Lessons 21–25)
+
+### Lesson 21 — Multi-Subnet IPv4 Design, Secondary IPs & ARP Hardening
+```routeros
+/ip/address/add address=10.50.10.1/24 interface=ether2 comment="office-primary"
+/ip/address/add address=10.50.11.1/24 interface=ether2 comment="office-secondary"
+/interface/ethernet/set ether2 arp=reply-only
+/ip/arp/print
+```
+- **Why & How It Works:** Setting `arp=reply-only` stops the router from dynamically learning unauthorized static IPs; only hosts with static ARP entries or DHCP `add-arp=yes` leases can communicate through the gateway.
+
+### Lesson 22 — DHCP Server, Pools, Static Leases, Options & DHCP Relay
+```routeros
+/ip/pool/add name=pool-office ranges=10.55.10.100-10.55.10.200
+/ip/dhcp-server/add name=dhcp-office interface=ether2 address-pool=pool-office add-arp=yes lease-time=1h disabled=no
+/ip/dhcp-server/network/add address=10.55.10.0/24 gateway=10.55.10.1 dns-server=10.55.10.1
+# On remote branch router (DHCP Relay):
+/ip/dhcp-relay/add name=relay-branch interface=ether3 dhcp-server=10.55.99.1 local-address=10.55.20.1 disabled=no
+```
+- **Why & How It Works:** `add-arp=yes` pairs seamlessly with `arp=reply-only` so valid DHCP clients work automatically while rogue static IPs are dropped. DHCP Relay forwards Layer 2 broadcasts as unicast packets across Layer 3 transit links to a central DHCP server.
+
+### Lesson 23 — RouterOS DNS Resolver, Static Records, Split-Horizon & DoH
+```routeros
+/ip/dns/set servers=1.1.1.1,9.9.9.9 allow-remote-requests=yes cache-size=8192KiB
+/ip/dns/static/add name=app.corp.internal address=10.55.10.50 type=A
+/ip/dns/cache/print where name~"corp.internal"
+# Block WAN DNS amplification (never leave port 53 open on WAN!):
+/ip/firewall/filter/add chain=input in-interface-list=WAN protocol=udp dst-port=53 action=drop comment="Block-WAN-DNS-Resolver"
+```
+- **Why & How It Works:** `allow-remote-requests=yes` turns RouterOS into a fast caching + split-horizon internal DNS resolver. Always block UDP/TCP 53 from `WAN` in `chain=input` so your router is never abused as an open DNS amplifier.
+
+### Lesson 24 — Source NAT, Masquerade, Destination NAT, Hairpin NAT & CGNAT (RFC 6598)
+```routeros
+# Deterministic static WAN src-nat (preferred over masquerade for fixed public IPs):
+/ip/firewall/nat/add chain=srcnat src-address=10.55.10.0/24 out-interface-list=WAN action=src-nat to-addresses=203.0.113.2
+# Port forward (Destination NAT):
+/ip/firewall/nat/add chain=dstnat dst-address=203.0.113.2 protocol=tcp dst-port=80 action=dst-nat to-addresses=10.55.10.50 to-ports=8080
+# Hairpin NAT (LAN client accessing internal server via public IP):
+/ip/firewall/nat/add chain=srcnat src-address=10.55.10.0/24 dst-address=10.55.10.50 protocol=tcp dst-port=8080 action=masquerade
+# RFC 6598 CGNAT deterministic port block:
+/ip/firewall/nat/add chain=srcnat src-address=100.64.10.0/24 out-interface-list=WAN protocol=tcp action=src-nat to-addresses=203.0.113.10 to-ports=20000-21999
+```
+- **Why & How It Works:** `src-nat` with a fixed `to-addresses` avoids masquerade's full conntrack-flush penalty on link flaps. Hairpin NAT rewrites the LAN client's source IP to the router's LAN IP so the server sends replies back through the router instead of asymmetrically straight to the client.
+
+### Lesson 25 — Stage 5 Finale: Complete Small-Office & ISP Edge NAT Router
+```routeros
+/ip/arp/print where interface=ether3
+/ip/dhcp-server/lease/print
+/ip/dns/static/print
+/ip/firewall/nat/print stats
+```
+- **Why & How It Works:** Verifies all four Stage 5 pillars running together end-to-end: `arp=reply-only` + DHCP `add-arp=yes`, DHCP Relay, Split-Horizon DNS, and deterministic `src-nat` / `dst-nat` / Hairpin NAT / RFC 6598 CGNAT.
+
+---
+
+## Stage 6 — Stateful Firewall, Threat Defense & Device Hardening (Lesson 26+)
+
+### Lesson 26 — RouterOS Packet Flow & Stateful Connection Tracking Deep Dive
+```routeros
+# 1. Inspect connection tracking engine, timeouts, and table capacity
+/ip/firewall/connection/tracking/print
+/ip/firewall/connection/print detail where src-address~"10.60.10.10"
+
+# 2. Prove transit packet path (mangle trace: prerouting -> forward -> postrouting)
+/ip/firewall/mangle/add chain=prerouting src-address=10.60.10.10 dst-address=198.51.100.80 action=passthrough comment="TRACE-1-PREROUTING"
+/ip/firewall/mangle/add chain=forward src-address=10.60.10.10 dst-address=198.51.100.80 action=passthrough comment="TRACE-2-FORWARD"
+/ip/firewall/mangle/add chain=postrouting src-address=10.60.10.10 dst-address=198.51.100.80 action=passthrough comment="TRACE-3-POSTROUTING"
+/ip/firewall/mangle/print stats
+
+# 3. Clean 4-Rule Stateful Forward Policy + FastTrack
+/ip/firewall/filter/add chain=forward connection-state=established,related action=fasttrack-connection hw-offload=no comment="0-FastTrack-Established-Related"
+/ip/firewall/filter/add chain=forward connection-state=established,related,untracked action=accept comment="1-Accept-Established-Related-Untracked"
+/ip/firewall/filter/add chain=forward connection-state=invalid action=drop comment="2-Drop-Invalid"
+/ip/firewall/filter/add chain=forward in-interface-list=LAN connection-state=new action=accept comment="3-Allow-LAN-New-Outbound"
+/ip/firewall/filter/add chain=forward action=drop comment="4-Default-Drop-All-Other-Forward"
+/ip/firewall/filter/print stats
+
+# 4. Raw Table Prerouting notrack (skip conntrack RAM for flood/monitoring traffic)
+/ip/firewall/raw/add chain=prerouting protocol=icmp dst-address=198.51.100.80 action=notrack comment="RAW-NOTRACK-ICMP-MONITOR"
+/ip/firewall/raw/add chain=prerouting protocol=icmp src-address=198.51.100.80 action=notrack comment="RAW-NOTRACK-ICMP-REPLY"
+/ip/firewall/raw/print stats
+/ip/firewall/connection/print where protocol="icmp"
+```
+- **Why & How It Works:**
+  - **Packet Flow Order:** `Raw Prerouting` → `Conntrack` → `Mangle Prerouting` → `Dst-NAT` → `Routing Decision` → (`Input` if local IP, `Forward` if transit IP) → `Mangle Postrouting` → `Src-NAT / Masquerade`.
+  - **Why `input` misses transit traffic:** A rule in `chain=input` only inspects packets destined for an IP owned by the router itself. Transit LAN→WAN traffic always takes `chain=forward`.
+  - **Stateful 4-Rule Policy:** Rule 1 accepts return packets (`established,related`) and `raw`-exempted packets (`untracked`); Rule 2 drops malformed/out-of-state packets (`invalid`); Rule 3 permits new outbound flows only from `LAN`; Rule 4 drops every unsolicited WAN packet by default.
+  - **FastTrack (`F` flag):** Accelerates established/related flows by bypassing Simple Queues, Mangle, and most Filter rules—always keep an `accept established,related,untracked` rule right beneath it because `fasttrack-connection` does not stop rule evaluation on the triggering packet, and exclude QoS/Policy-Routing/IPsec flows from FastTrack.
+  - **Raw `notrack`:** Runs *before* connection tracking, keeping high-volume monitoring or flood traffic completely out of conntrack RAM (`max-entries`).
