@@ -42,4 +42,8 @@ Official hands-on lab repository for **MikroTik CHR & RouterOS: From Basics to A
   - `lesson-28-port-knocking-dynamic-address-lists/` — Lesson 28 3-node CHR 7.25.3 lab: 3-stage SSH brute-force trap (`SSH-BLACKLIST`) and stealth 3-port knocking (`4101 -> 7202 -> 9303`)
   - `lesson-29-raw-table-bogons-ddos-defense/` — Lesson 29 3-node CHR 7.25.3 lab: `/ip/firewall/raw` pre-conntrack defense, 11-prefix WAN `BOGONS`, `notrack`, kernel SYN cookies, `SYN-FLOOD` jump chain, `connection-limit`, and TCP `tarpit` (`edge_fw_lesson29.rsc`, `lablib29.py`, `run_gt29.py`)
 
+  - `lesson-30-device-hardening-ssh-pki-romon/` — **Stage 6 Finale** 3-node CHR 7.25.3 lab: services & L2 lockdown, `netops-ro` & `ed25519` SSH + `strong-crypto`, local EC `secp384r1` PKI/TLS 1.2, RoMON out-of-band overlay, and unified L26–L30 firewall (`edge_fw_lesson30.rsc`, `mgmt_jump_lesson30.rsc`, `lablib30.py`, `run_gt30.py`)
+  - `challenge/` & `solution/` — Stage 6 Finale hands-on hardening challenge and worked solution
+  - `stage06_firewall_hardening_cheatsheet.pdf` — 1-page Stage 6 Firewall & Hardening quick-reference PDF
+
 *(Additional lessons and stages are added serially as the course progresses.)*

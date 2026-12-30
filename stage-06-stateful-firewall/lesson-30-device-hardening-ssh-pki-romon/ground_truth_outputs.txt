@@ -1,0 +1,420 @@
+=== 01_version ===
+$ [edge-fw] /system/resource/print
+uptime: 36s                                       
+                  version: 7.25.3                                    
+               build-time: 2026-12-07 12:09:26                       
+          minimum-version: 7.1                                       
+              free-memory: 45.9MiB                                   
+             total-memory: 256.0MiB                                  
+                      cpu: QEMU                                      
+                cpu-count: 1                                         
+            cpu-frequency: 2400MHz                                   
+                 cpu-load: 2%                                        
+           free-hdd-space: 69.1MiB                                   
+          total-hdd-space: 89.2MiB                                   
+  write-sect-since-reboot: 1840                                      
+         write-sect-total: 1840                                      
+        architecture-name: x86_64                                    
+               board-name: CHR QEMU Standard PC (i440FX + PIIX, 1996)
+                 platform: MikroTik
+
+=== 02_default_services ===
+$ [edge-fw] /ip/service/print
+Flags: D - DYNAMIC; X - DISABLED, I - INVALID; c - CONNECTION
+Columns: NAME, PORT, PROTO, CERTIFICATE, VRF, MAX-SESSIONS, LOCAL
+ #     NAME           PORT  PROTO  CERTIFICATE  VRF   MA  LOCAL    
+ 0     ftp              21  tcp                 main  20           
+ 1     ssh              22  tcp                 main  20           
+ 2 D c ssh              22  tcp                           10.0.2.15
+ 3     telnet           23  tcp                 main  20           
+ 4     www              80  tcp                 main  20           
+ 5  X  www-ssl         443  tcp    none         main  20           
+ 6     reverse-proxy   443  tcp    none         main  20           
+ 7 D   btest          2000  tcp                                    
+ 8 D   discover       5678  udp                                    
+ 9     winbox         8291  tcp                 main  20           
+10     api            8728  tcp                 main  20           
+11     api-ssl        8729  tcp    none         main  20
+
+=== 03_default_neighbors_from_wan ===
+$ [wan-host] /ip/neighbor/print
+Columns: INTERFACE, ADDRESS4, ADDRESS6, MAC-ADDRESS, IDENTITY
+#  INTERFACE  ADDRESS4     ADDRESS6                MAC-ADDRESS        IDENTITY
+0  ether2     203.0.113.2  fe80::5054:ff:fe30:202  52:54:00:30:02:02  edge-fw
+
+=== 04_default_mac_server ===
+$ [edge-fw] /tool/mac-server/print; /tool/mac-server/mac-winbox/print; /tool/mac-server/ping/print
+allowed-interface-list: all
+
+  allowed-interface-list: all
+
+  enabled: yes
+
+=== 05_default_users_ssh ===
+$ [edge-fw] /user/print; /ip/ssh/print
+Columns: NAME, GROUP, INACTIVITY-POLICY
+# NAME   GROUP  INACTIVITY-POLICY
+;;; system default user
+0 admin  full   none             
+
+                           ciphers: auto                                       
+                forwarding-enabled: no                                         
+           password-authentication: yes-if-no-key                              
+  publickey-authentication-options: none                                       
+                     strong-crypto: no                                         
+            known-hosts-validation: yes                                        
+       known-hosts-trusted-subnets:                                            
+                     host-key-size: 2048                                       
+                     host-key-type: ed25519                                    
+              host-key-fingerprint: SHA256:nUhl47T17jK6lI/oBIMDR15tDnG7hj4j8/KeDmr3qqg=
+
+=== 06_wan_http_probe_open ===
+$ [wan-host] /tool/fetch url="http://203.0.113.2/" output=none
+status: connecting
+
+      status: finished
+        code: 200     
+  downloaded: 1KiB    
+       total: 1KiB    
+    duration: 1s
+
+=== 07_disable_legacy_services ===
+$ [edge-fw] /ip/service/set telnet,ftp,www,api disabled=yes; /ip/service/set ssh,winbox address=10.30.0.0/24,10.0.2.0/24
+
+
+=== 08_services_hardened_phase1 ===
+$ [edge-fw] /ip/service/print
+Flags: D - DYNAMIC; X - DISABLED, I - INVALID; c - CONNECTION
+Columns: NAME, PORT, PROTO, AVAILABLE-FROM, CERTIFICATE, VRF, MAX-SESSIONS, 
+         LOCAL
+ #     NAME           PORT  PROTO  AVAILABLE-FR  CERT  VRF   MA  LOCAL    
+ 0  X  ftp              21  tcp                        main  20           
+ 1     ssh              22  tcp    10.30.0.0/24        main  20           
+                                   10.0.2.0/24                            
+ 2 D c ssh              22  tcp                                  10.0.2.15
+ 3  X  telnet           23  tcp                        main  20           
+ 4  X  www              80  tcp                        main  20           
+ 5  X  www-ssl         443  tcp                  none  main  20           
+ 6     reverse-proxy   443  tcp                  none  main  20           
+ 7 D   btest          2000  tcp                                           
+ 8 D   discover       5678  udp                                           
+ 9     winbox         8291  tcp    10.30.0.0/24        main  20           
+                                   10.0.2.0/24                            
+10  X  api            8728  tcp                        main  20           
+11     api-ssl        8729  tcp                  none  main  20
+
+=== 09_wan_http_blocked ===
+$ [wan-host] /tool/fetch url="http://203.0.113.2/" output=none
+status: failed
+  downloaded: 0KiB  
+
+failure: Connection refused (/tool/fetch; line 1)
+
+=== 10_lock_nd_and_mac ===
+$ [edge-fw] /ip/neighbor/discovery-settings/set discover-interface-list=MGMT; /tool/mac-server/set allowed-interface-list=MGMT; /tool/mac-server/mac-winbox/set allowed-interface-list=MGMT; /tool/mac-server/ping/set enabled=no
+
+
+=== 11_verify_nd_and_mac ===
+$ [edge-fw] /ip/neighbor/discovery-settings/print; /tool/mac-server/print; /tool/mac-server/mac-winbox/print; /tool/mac-server/ping/print
+discover-interface-list: MGMT     
+         discover-interval: 30s      
+                  lldp-med: yes      
+  lldp-med-net-policy-vlan: disabled 
+       lldp-mac-phy-config: no       
+       lldp-max-frame-size: no       
+            lldp-vlan-info: no       
+                  protocol: cdp      
+                            lldp     
+                            mndp     
+                      mode: tx-and-rx
+                dying-gasp: no       
+           add-dns-entries: no       
+    add-dns-entries-suffix: lan      
+
+  allowed-interface-list: MGMT
+
+  allowed-interface-list: MGMT
+
+  enabled: no
+
+=== 12_mgmt_still_sees_neighbor ===
+$ [mgmt-jump] /ip/neighbor/print
+Columns: INTERFACE, ADDRESS4, ADDRESS6, MAC-ADDRESS, IDENTITY
+#  INTERFACE  ADDRESS4   ADDRESS6                MAC-ADDRESS        IDENTITY
+0  ether2     10.30.0.1  fe80::5054:ff:fe30:203  52:54:00:30:02:03  edge-fw
+
+=== 13_ssh_keygen ===
+$ ssh-keygen -t ed25519 -C corels-ops@ecacademy-lab -f corels_ops_ed25519 -N ''
+Generating public/private ed25519 key pair.
+Your identification has been saved in /workspace/mikrotik-chr-course/lesson-30/lab/keys/corels_ops_ed25519
+Your public key has been saved in /workspace/mikrotik-chr-course/lesson-30/lab/keys/corels_ops_ed25519.pub
+The key fingerprint is:
+SHA256:6mSVtvQotAlitmFPIEZlP8UeUYpU+VOYdpW3j1y/yDs corels-ops@ecacademy-lab
+The key's randomart image is:
++--[ED25519 256]--+
+| ..o .o++.o ...  |
+|. . o o+.+ o . . |
+|...  +..+ o   . .|
+|.. .  .. +     ..|
+|  * o . S .  . oo|
+| + * o B +    o o|
+|  . . B o . . . .|
+|     + .     E . |
+|      .      .o  |
++----[SHA256]-----+
+
+=== 14_create_groups_and_users ===
+$ [edge-fw] /user/group/add name=netops-ro policy=read,ssh,winbox,web,romon,!write,!sensitive,!password comment="Read-only audit group"; /user/add name=corels-ops group=full password="OpsKeyOnly#2026!" address=10.30.0.0/24,10.0.2.0/24 comment="Primary SSH-key operator"; /user/add name=auditor-ro group=netops-ro password="AuditRead#2026!" address=10.30.0.0/24,10.0.2.0/24 comment="Read-only auditor"
+
+
+=== 15_users_print ===
+$ [edge-fw] /user/print
+Columns: NAME, GROUP, ADDRESS, INACTIVITY-POLICY
+# NAME        GROUP      ADDRESS       INACTIVITY-POLICY
+;;; system default user
+0 admin       full                     none             
+;;; Primary SSH-key operator
+1 corels-ops  full       10.30.0.0/24  none             
+                         10.0.2.0/24                    
+;;; Read-only auditor
+2 auditor-ro  netops-ro  10.30.0.0/24  none             
+                         10.0.2.0/24
+
+=== 16_scp_pubkey ===
+$ scp -O -P 3042 corels_ops_ed25519.pub admin@127.0.0.1:/corels_ops_ed25519.pub
+rc=0 
+
+=== 17_import_ssh_key ===
+$ [edge-fw] /user/ssh-keys/import public-key-file=corels_ops_ed25519.pub user=corels-ops; /user/ssh-keys/print
+Columns: USER, KEY-TYPE, BITS, INFO
+#  USER        KEY-TYPE  BITS  INFO                    
+0  corels-ops  ed25519    256  corels-ops@ecacademy-lab
+
+=== 18_strong_crypto_and_nopw ===
+$ [edge-fw] /ip/ssh/set strong-crypto=yes host-key-type=ed25519 password-authentication=yes-if-no-key; /ip/ssh/print
+ciphers: auto                                       
+                forwarding-enabled: no                                         
+           password-authentication: yes-if-no-key                              
+  publickey-authentication-options: none                                       
+                     strong-crypto: yes                                        
+            known-hosts-validation: yes                                        
+       known-hosts-trusted-subnets:                                            
+                     host-key-size: 2048                                       
+                     host-key-type: ed25519                                    
+              host-key-fingerprint: SHA256:nUhl47T17jK6lI/oBIMDR15tDnG7hj4j8/KeDmr3qqg=
+
+=== 19_verify_key_login ===
+$ ssh -i corels_ops_ed25519 -p 3042 corels-ops+ct@127.0.0.1 '/system/identity/print'
+name: edge-fw
+
+Columns: WHEN, NAME, ADDRESS, VIA
+# WHEN                 NAME        ADDRESS   VIA    
+0 2026-12-30 08:33:37  admin                 console
+1 2026-12-30 08:33:48  admin       10.0.2.2  ssh    
+2 2026-12-30 08:34:06  corels-ops  10.0.2.2  ssh
+
+=== 20_verify_pw_rejected ===
+$ ssh -o PubkeyAuthentication=no -p 3042 corels-ops@127.0.0.1 ...
+rc=255
+Warning: Permanently added '[127.0.0.1]:3042' (ED25519) to the list of known hosts.
+corels-ops@127.0.0.1: Permission denied (publickey).
+
+=== 21_disable_admin ===
+$ [edge-fw as corels-ops] /user/disable admin; /user/print
+Flags: X - DISABLED
+Columns: NAME, GROUP, ADDRESS, LAST-LOGGED-IN, INACTIVITY-POLICY
+#   NAME        GROUP      ADDRESS       LAST-LOGGED-IN       INACTIVITY-POLICY
+;;; system default user
+0 X admin       full                     2026-12-30 08:34:05  none             
+;;; Primary SSH-key operator
+1   corels-ops  full       10.30.0.0/24  2026-12-30 08:34:06  none             
+                           10.0.2.0/24                                         
+;;; Read-only auditor
+2   auditor-ro  netops-ro  10.30.0.0/24                       none             
+                           10.0.2.0/24
+
+=== 22_create_local_ca ===
+$ [edge-fw] /certificate/add name=eca-root-ca common-name="ECA-Lab-Root-CA" key-size=secp384r1 days-valid=3650 key-usage=crl-sign,key-cert-sign
+
+
+=== 23_sign_local_ca ===
+$ [edge-fw] /certificate/sign eca-root-ca ca-crl-host=10.30.0.1 name=eca-root-ca
+progress: done
+
+=== 24_create_server_cert ===
+$ [edge-fw] /certificate/add name=edge-fw-tls common-name=edge-fw.ecacademy.lab subject-alt-name=DNS:edge-fw.ecacademy.lab,IP:10.30.0.1,IP:127.0.0.1 key-size=secp384r1 days-valid=825 key-usage=digital-signature,key-encipherment,tls-server
+
+
+=== 25_sign_server_cert ===
+$ [edge-fw] /certificate/sign edge-fw-tls ca=eca-root-ca name=edge-fw-tls
+progress: done
+
+=== 26_cert_print ===
+$ [edge-fw] /certificate/print
+Flags: K - PRIVATE-KEY; L - CRL; A - AUTHORITY; I - ISSUED; T - TRUSTED
+Columns: NAME, TRUST-STORE, COMMON-NAME, SUBJECT-ALT-NAME
+#       NAME         TRU  COMMON-NAME            SUBJECT-ALT-NAME         
+0 KLA T eca-root-ca  all  ECA-Lab-Root-CA                                 
+1 K  I  edge-fw-tls  all  edge-fw.ecacademy.lab  DNS:edge-fw.ecacademy.lab
+                                                 IP:10.30.0.1             
+                                                 IP:127.0.0.1
+
+=== 27_bind_www_ssl_api_ssl ===
+$ [edge-fw] /ip/service/set www-ssl certificate=edge-fw-tls tls-version=only-1.2 address=10.30.0.0/24,10.0.2.0/24 disabled=no; /ip/service/set api-ssl certificate=edge-fw-tls tls-version=only-1.2 address=10.30.0.0/24,10.0.2.0/24 disabled=no; /ip/service/print
+Flags: D - DYNAMIC; X - DISABLED, I - INVALID; c - CONNECTION
+Columns: NAME, PORT, PROTO, AVAILABLE-FROM, CERTIFICATE, VRF, MAX-SESSIONS
+ #     NAME           PORT  PROTO  AVAILABLE-FROM  CERTIFICATE  VRF   MA
+ 0  X  ftp              21  tcp                                 main  20
+ 1     ssh              22  tcp    10.30.0.0/24                 main  20
+                                   10.0.2.0/24                          
+ 2 D c ssh              22  tcp                                         
+ 3 D c ssh              22  tcp                                         
+ 4  X  telnet           23  tcp                                 main  20
+ 5  X  www              80  tcp                                 main  20
+ 6     reverse-proxy   443  tcp                    none         main  20
+ 7     www-ssl         443  tcp    10.30.0.0/24    edge-fw-tls  main  20
+                                   10.0.2.0/24                          
+ 8 D   btest          2000  tcp                                         
+ 9 D   discover       5678  udp                                         
+10     winbox         8291  tcp    10.30.0.0/24                 main  20
+                                   10.0.2.0/24                          
+11  X  api            8728  tcp                                 main  20
+12     api-ssl        8729  tcp    10.30.0.0/24    edge-fw-tls  main  20
+                                   10.0.2.0/24
+
+=== 28_export_ca_cert ===
+$ [edge-fw] /certificate/export-certificate eca-root-ca type=pem file-name=eca-root-ca
+
+
+=== 29_scp_ca_cert ===
+$ scp cert_export_eca-root-ca.crt -> local
+rc=0 
+
+=== 30_verify_https_with_ca ===
+$ curl -sS -I --cacert eca-root-ca.crt https://127.0.0.1:8342/
+rc=0
+HTTP/1.1 200 OK
+Cache-Control: no-store
+Connection: Keep-Alive
+Content-Length: 1325
+Content-Type: text/html
+Date: Wed, 30 Dec 2026 08:34:08 GMT
+Expires: 0
+Pragma: no-cache
+X-Frame-Options: sameorigin
+
+
+
+=== 31_letsencrypt_syntax_note ===
+$ [edge-fw] /certificate/enable-ssl-certificate (documented CLI)
+Command: /certificate/enable-ssl-certificate dns-name=<public-fqdn>
+Requires: Public DNS A/AAAA record resolving to this router + TCP port 80 reachable from Let's Encrypt ACME HTTP-01 validators.
+Not executed in isolated RFC 5737 lab (203.0.113.0/30 is non-routable documentation space).
+
+=== 32_romon_edge_fw ===
+$ [edge-fw] /tool/romon/set enabled=yes secrets=CorelsRoMON2026!; /tool/romon/port/add interface=ether2 forbid=yes comment="Never allow RoMON on WAN"; /tool/romon/port/add interface=ether3 forbid=no comment="Allow RoMON on MGMT"; /tool/romon/print; /tool/romon/port/print
+enabled: yes              
+          id: 00:00:00:00:00:00
+  current-id: 52:54:00:30:02:03
+
+Flags: * - DEFAULT
+Columns: INTERFACE, FORBID, COST
+#   INTERFACE  FORBID  COST
+0 * all        no       100
+;;; Never allow RoMON on WAN
+1   ether2     yes      100
+;;; Allow RoMON on MGMT
+2   ether3     no       100
+
+=== 33_romon_mgmt_jump ===
+$ [mgmt-jump] /tool/romon/set enabled=yes secrets=CorelsRoMON2026!; /tool/romon/port/add interface=ether2 forbid=no comment="MGMT RoMON link"; /tool/romon/print
+enabled: yes              
+          id: 00:00:00:00:00:00
+  current-id: 52:54:00:30:03:02
+
+=== 34_romon_discover ===
+$ [mgmt-jump] /tool/romon/discover duration=3
+
+
+=== 35_romon_ping ===
+$ [mgmt-jump] /tool/romon/ping 52:54:00:30:02:03 count=3
+SEQ HOST                                    TIME   SIZE STATUS               
+    0 52:54:00:30:02:03                       8ms      32                      
+    1 52:54:00:30:02:03                       2ms      32                      
+    2 52:54:00:30:02:03                       3ms      32                      
+    sent=3 received=3 packet-loss=0% min-rtt=2ms avg-rtt=4ms max-rtt=8ms
+
+=== 36_finale_bogon_test ===
+$ [wan-host] /ping 203.0.113.2 src-address=10.99.99.10 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 203.0.113.2                                                  timeout     
+    1 203.0.113.2                                                  timeout     
+    2 203.0.113.2                                                  timeout     
+    sent=3 received=0 packet-loss=100%
+
+=== 37_finale_raw_stats ===
+$ [edge-fw] /ip/firewall/raw/print stats
+Columns: CHAIN, ACTION, BYTES, PACKETS
+# CHAIN       ACTION  BYTES  PACKETS
+;;; L29: Drop spoofed bogons before conntrack
+0 prerouting  drop      168        3
+
+=== 38_finale_address_lists ===
+$ [edge-fw] /ip/firewall/address-list/print
+Flags: D - DYNAMIC
+Columns: LIST, ADDRESS, CREATION-TIME, TIMEOUT
+#   LIST             ADDRESS        CREATION-TIME        TIMEOUT
+;;; RFC1918
+0   BOGONS           10.0.0.0/8     2026-12-30 08:34:18         
+;;; CGNAT
+1   BOGONS           100.64.0.0/10  2026-12-30 08:34:18         
+;;; TEST-NET-1
+2   BOGONS           192.0.2.0/24   2026-12-30 08:34:18         
+;;; MGMT-LAN
+3   TRUSTED_MGMT     10.30.0.0/24   2026-12-30 08:34:19         
+;;; Lab-Host-MGMT
+4   TRUSTED_MGMT     10.0.2.0/24    2026-12-30 08:34:19         
+5 D SSH_BLACKLIST    198.51.100.55  2026-12-30 08:34:26  59m43s 
+6 D KNOCK_S1         203.0.113.1    2026-12-30 08:34:30  2s     
+7 D KNOCK_S2         203.0.113.1    2026-12-30 08:34:34  6s     
+8 D WAN_KNOCK_ALLOW  203.0.113.1    2026-12-30 08:34:38  14m55s
+
+=== 39_finale_filter_stats ===
+$ [edge-fw] /ip/firewall/filter/print stats
+Columns: CHAIN, ACTION, BYTES, PACKETS
+ # CHAIN    ACTION                    BYTES  PACKETS
+;;; L26: Accept established/related
+ 0 input    accept                   77 147      419
+;;; L26: Drop invalid
+ 1 input    drop                          0        0
+;;; L27: Allow trusted management
+ 2 input    accept                      576       10
+;;; L28: Knock stage 1
+ 3 input    add-src-to-address-list     180        3
+;;; L28: Knock stage 2
+ 4 input    add-src-to-address-list     180        3
+;;; L28: Knock grant
+ 5 input    add-src-to-address-list     180        3
+;;; L28: Allow knocked emergency SSH
+ 6 input    accept                        0        0
+;;; L28: Log unknocked SSH scanner
+ 7 input    add-src-to-address-list     180        3
+;;; L27: Default drop unsolicited WAN input
+ 8 input    drop                        899       13
+;;; L26: Forward established
+ 9 forward  accept                        0        0
+;;; L26: Forward drop invalid
+10 forward  drop                          0        0
+;;; L27: Allow MGMT outbound
+11 forward  accept                        0        0
+;;; L27: Default drop forward
+12 forward  drop                          0        0
+
+=== 40_finale_mgmt_ping_wan ===
+$ [mgmt-jump] /ping 203.0.113.1 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 203.0.113.1                                56  63 12ms442us 
+    1 203.0.113.1                                56  63 2ms851us  
+    2 203.0.113.1                                56  63 2ms429us  
+    sent=3 received=3 packet-loss=0% min-rtt=2ms429us avg-rtt=5ms907us 
+   max-rtt=12ms442us

@@ -454,3 +454,75 @@ ping -c 2 127.0.0.1
 - **Symmetric `action=notrack` & `untracked`:** Packets marked `notrack` bypass conntrack and arrive in the filter table with `connection-state=untracked` (so your top filter accept rule must include `established,related,untracked`, and NAT will not run on untracked flows). Always add both outbound and return `notrack` rules.
 - **Closed feedback loop (Filter -> Dynamic List -> Raw):** The `SYN-FLOOD` jump chain and `connection-limit=8,32` catch TCP floods and add the abuser to `DDOS-ATTACKERS` (`timeout=10m`). Because rule #0 in `/ip/firewall/raw` drops `DDOS-ATTACKERS`, every subsequent packet from that attacker is killed pre-conntrack.
 - **RouterOS v7.25.3 syntax checks:** `action=tarpit` requires `protocol=tcp`; `/tool/torch` uses `ip-protocol=any` (not `protocol=`); and volumetric floods that saturate your ISP uplink still require upstream BGP RTBH / FlowSpec or scrubbing.
+
+---
+
+## Lesson 30 — Device Hardening, SSH Keys, PKI/SSL & RoMON (Stage 6 Finale)
+
+### Complete Hardening & Stage 6 Finale Commands (RouterOS 7.25.3)
+```routeros
+# 1. Disable plaintext services & restrict available-from
+/ip/service/set telnet,ftp,www,api disabled=yes
+/ip/service/set ssh,winbox address=10.30.0.0/24,10.0.2.0/24
+/ip/service/print
+
+# 2. Layer 2 lockdown (Neighbor Discovery & MAC servers)
+/ip/neighbor/discovery-settings/set discover-interface-list=MGMT
+/tool/mac-server/set allowed-interface-list=MGMT
+/tool/mac-server/mac-winbox/set allowed-interface-list=MGMT
+/tool/mac-server/ping/set enabled=no
+
+# 3. Least-privilege group, named accounts, ed25519 SSH & strong-crypto
+/user/group/add name=netops-ro policy=read,ssh,winbox,web,romon,!write,!sensitive,!password comment="Read-only audit group"
+/user/add name=corels-ops group=full password="<STRONG_PW>" address=10.30.0.0/24,10.0.2.0/24 comment="Primary SSH-key operator"
+/user/add name=auditor-ro group=netops-ro password="<STRONG_PW>" address=10.30.0.0/24,10.0.2.0/24 comment="Read-only auditor"
+/user/ssh-keys/import public-key-file=corels_ops_ed25519.pub user=corels-ops
+/ip/ssh/set strong-crypto=yes host-key-type=ed25519 password-authentication=yes-if-no-key
+/user/disable admin
+
+# 4. Local EC secp384r1 PKI, TLS 1.2 (www-ssl & api-ssl) & CA verification
+/certificate/add name=eca-root-ca common-name="ECA-Lab-Root-CA" key-size=secp384r1 days-valid=3650 key-usage=crl-sign,key-cert-sign
+/certificate/sign eca-root-ca ca-crl-host=10.30.0.1 name=eca-root-ca
+/certificate/add name=edge-fw-tls common-name=edge-fw.ecacademy.lab subject-alt-name=DNS:edge-fw.ecacademy.lab,IP:10.30.0.1,IP:127.0.0.1 key-size=secp384r1 days-valid=825 key-usage=digital-signature,key-encipherment,tls-server
+/certificate/sign edge-fw-tls ca=eca-root-ca name=edge-fw-tls
+/ip/service/set www-ssl certificate=edge-fw-tls tls-version=only-1.2 address=10.30.0.0/24,10.0.2.0/24 disabled=no
+/ip/service/set api-ssl certificate=edge-fw-tls tls-version=only-1.2 address=10.30.0.0/24,10.0.2.0/24 disabled=no
+/certificate/export-certificate eca-root-ca type=pem file-name=eca-root-ca
+# Verify without -k: curl -sS -I --cacert eca-root-ca.crt https://127.0.0.1:8342/
+# Public FQDN + TCP 80 open: /certificate/enable-ssl-certificate dns-name=fw.yourdomain.com
+
+# 5. RoMON out-of-band overlay (forbid WAN, allow MGMT)
+/tool/romon/set enabled=yes secrets="<SHARED_SECRET>"
+/tool/romon/port/add interface=ether2 forbid=yes comment="Never allow RoMON on WAN"
+/tool/romon/port/add interface=ether3 forbid=no comment="Allow RoMON on MGMT"
+/tool/romon/discover duration=3
+/tool/romon/ping 52:54:00:30:02:03 count=3
+
+# 6. Stage 6 Finale Unified Firewall (L26-L30 Combined)
+/ip/firewall/address-list/add list=BOGONS address=10.0.0.0/8 comment="RFC1918"
+/ip/firewall/address-list/add list=BOGONS address=100.64.0.0/10 comment="CGNAT"
+/ip/firewall/address-list/add list=BOGONS address=192.0.2.0/24 comment="TEST-NET-1"
+/ip/firewall/raw/add chain=prerouting in-interface-list=WAN src-address-list=BOGONS action=drop comment="L29: Drop spoofed bogons before conntrack"
+/ip/firewall/address-list/add list=TRUSTED_MGMT address=10.30.0.0/24 comment="MGMT-LAN"
+/ip/firewall/address-list/add list=TRUSTED_MGMT address=10.0.2.0/24 comment="Lab-Host-MGMT"
+/ip/firewall/filter/add chain=input connection-state=established,related,untracked action=accept
+/ip/firewall/filter/add chain=input connection-state=invalid action=drop
+/ip/firewall/filter/add chain=input src-address-list=TRUSTED_MGMT action=accept
+/ip/firewall/filter/add chain=input in-interface-list=WAN protocol=tcp dst-port=4111 action=add-src-to-address-list address-list=KNOCK_S1 address-list-timeout=15s
+/ip/firewall/filter/add chain=input in-interface-list=WAN protocol=tcp dst-port=5222 src-address-list=KNOCK_S1 action=add-src-to-address-list address-list=KNOCK_S2 address-list-timeout=15s
+/ip/firewall/filter/add chain=input in-interface-list=WAN protocol=tcp dst-port=6333 src-address-list=KNOCK_S2 action=add-src-to-address-list address-list=WAN_KNOCK_ALLOW address-list-timeout=15m
+/ip/firewall/filter/add chain=input in-interface-list=WAN protocol=tcp dst-port=22 src-address-list=WAN_KNOCK_ALLOW action=accept
+/ip/firewall/filter/add chain=input in-interface-list=WAN protocol=tcp dst-port=22 action=add-src-to-address-list address-list=SSH_BLACKLIST address-list-timeout=1h
+/ip/firewall/filter/add chain=input in-interface-list=WAN action=drop
+/ip/firewall/filter/add chain=forward connection-state=established,related,untracked action=accept
+/ip/firewall/filter/add chain=forward connection-state=invalid action=drop
+/ip/firewall/filter/add chain=forward in-interface-list=MGMT out-interface-list=WAN action=accept
+/ip/firewall/filter/add chain=forward action=drop
+```
+
+### How & Why It Works (Line-by-Line)
+- **Defense-in-depth management plane:** Disabling `telnet, ftp, www, api` kills plaintext credential leaks, while `available-from` restricts `ssh, winbox, www-ssl, api-ssl` at the service daemon itself—even if a firewall rule is temporarily misconfigured.
+- **Layer 2 isolation:** Locking Neighbor Discovery, MAC-Server, and MAC-WinBox to `MGMT` stops MNDP/CDP/LLDP identity broadcasts and Layer 2 management attempts on WAN interfaces.
+- **`password-authentication=yes-if-no-key` & `strong-crypto=yes`:** Keyed accounts like `corels-ops` can only log in with their `ed25519` private key (password attempts are rejected with `Permission denied`), while modern ciphers/MACs replace legacy SHA-1/weak DH. Always test your new key login before running `/user/disable admin`.
+- **EC `secp384r1` PKI with SANs:** Elliptic-curve keys sign in under a second on CHR, and Subject Alternative Names (`DNS:` + `IP:`) satisfy modern TLS clients so `curl --cacert eca-root-ca.crt` validates cleanly without `-k`.
+- **RoMON out-of-band rescue:** RoMON operates at Layer 2 with a shared secret so `mgmt-jump` can still reach `edge-fw` even if Layer 3 IP breaks—provided `forbid=yes` is explicitly set on every WAN port.
