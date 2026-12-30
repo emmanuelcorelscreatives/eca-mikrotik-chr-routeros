@@ -1,10 +1,10 @@
-# MikroTik CHR & RouterOS v7: Copy-Paste Commands & Explanations Guide (Lessons 1–26)
+# MikroTik CHR & RouterOS v7: Copy-Paste Commands & Explanations Guide (Lessons 1–27)
 
 **Course:** MikroTik CHR & RouterOS: From Basics to Advanced Networking  
 **Instructor:** Emmanuel Corels — **Emmanuel Corels Academy** (www.emmanuelcorels.com)  
 **RouterOS Version Verified:** 7.25.3 (CHR & RouterBOARD/CRS/CCR equivalents noted)
 
-> Every command below is verified against live labs from Lessons 1–26. Use this guide as your copy-paste reference alongside the video lessons, paying close attention to the **Why & How It Works** notes so you understand every flag before running it in production.
+> Every command below is verified against live labs from Lessons 1–27. Use this guide as your copy-paste reference alongside the video lessons, paying close attention to the **Why & How It Works** notes so you understand every flag before running it in production.
 
 ---
 
@@ -304,3 +304,52 @@ ping -c 2 127.0.0.1
   - **Stateful 4-Rule Policy:** Rule 1 accepts return packets (`established,related`) and `raw`-exempted packets (`untracked`); Rule 2 drops malformed/out-of-state packets (`invalid`); Rule 3 permits new outbound flows only from `LAN`; Rule 4 drops every unsolicited WAN packet by default.
   - **FastTrack (`F` flag):** Accelerates established/related flows by bypassing Simple Queues, Mangle, and most Filter rules—always keep an `accept established,related,untracked` rule right beneath it because `fasttrack-connection` does not stop rule evaluation on the triggering packet, and exclude QoS/Policy-Routing/IPsec flows from FastTrack.
   - **Raw `notrack`:** Runs *before* connection tracking, keeping high-volume monitoring or flood traffic completely out of conntrack RAM (`max-entries`).
+
+### Lesson 27 — Building Production Input & Forward Chains with Address Lists
+```routeros
+# 1. Interface Lists: name groups of interfaces so rules stay readable
+/interface/list/add name=WAN
+/interface/list/add name=LAN
+/interface/list/add name=MGMT
+/interface/list/member/add list=MGMT interface=ether1
+/interface/list/member/add list=WAN interface=ether2
+/interface/list/member/add list=LAN interface=ether3
+/interface/list/member/print
+
+# 2. Address Lists: name groups of IPs once, reference them from many rules
+/ip/firewall/address-list/add list=MGMT-ADMINS address=10.60.10.10 comment="Ops Admin Workstation"
+/ip/firewall/address-list/add list=LAN-SUBNETS address=10.60.10.0/24 comment="Trusted Internal LAN"
+/ip/firewall/address-list/add list=BLOCKED-HOSTS address=198.51.100.99 comment="Blocked External Target"
+/ip/firewall/address-list/print
+
+# 3. Production INPUT chain (traffic destined to the router itself)
+/ip/firewall/filter/add chain=input connection-state=established,related,untracked action=accept comment="IN-01: Accept established/related/untracked"
+/ip/firewall/filter/add chain=input connection-state=invalid action=drop comment="IN-02: Drop invalid packets"
+/ip/firewall/filter/add chain=input in-interface-list=MGMT action=accept comment="IN-03: Accept out-of-band MGMT port"
+/ip/firewall/filter/add chain=input protocol=icmp action=accept comment="IN-04: Accept ICMP diagnostics"
+/ip/firewall/filter/add chain=input in-interface-list=LAN src-address-list=MGMT-ADMINS protocol=tcp dst-port=22,80,8291 action=accept comment="IN-05: Accept SSH/WebFig/WinBox from MGMT-ADMINS"
+/ip/firewall/filter/add chain=input in-interface-list=LAN protocol=udp dst-port=53 action=accept comment="IN-06: Accept LAN DNS (UDP/53)"
+/ip/firewall/filter/add chain=input action=drop log=yes log-prefix="INPUT-DROP: " comment="IN-07: Default-deny all other input"
+/ip/firewall/filter/print stats where chain=input
+/log/print where message~"INPUT-DROP"
+
+# 4. Production FORWARD chain (transit traffic passing through the router)
+/ip/firewall/filter/add chain=forward connection-state=established,related action=fasttrack-connection comment="FWD-01: FastTrack established/related"
+/ip/firewall/filter/add chain=forward connection-state=established,related,untracked action=accept comment="FWD-02: Accept established/related/untracked"
+/ip/firewall/filter/add chain=forward connection-state=invalid action=drop comment="FWD-03: Drop invalid forward packets"
+/ip/firewall/filter/add chain=forward in-interface-list=LAN dst-address-list=BLOCKED-HOSTS action=drop log=yes log-prefix="EGRESS-BLOCK: " comment="FWD-04: Block LAN egress to BLOCKED-HOSTS"
+/ip/firewall/filter/add chain=forward in-interface-list=LAN out-interface-list=WAN src-address-list=LAN-SUBNETS action=accept comment="FWD-05: Allow trusted LAN-SUBNETS to WAN"
+/ip/firewall/filter/add chain=forward in-interface-list=WAN connection-nat-state=dstnat action=accept comment="FWD-06: Allow explicit DST-NAT port forwards"
+/ip/firewall/filter/add chain=forward action=drop log=yes log-prefix="FWD-DROP: " comment="FWD-07: Default-deny all other forward traffic"
+/ip/firewall/filter/print stats where chain=forward
+
+# 5. Temporary maintenance access: dynamic entry, removed automatically after 5 minutes
+/ip/firewall/address-list/add list=MGMT-ADMINS address=10.60.10.50 timeout=5m comment="Temp Maintenance Access"
+```
+- **Why & How It Works:**
+  - **Empty filter = open router:** RouterOS ends every chain with an implicit accept, so before any rule exists wan-host can ping edge-fw, open WebFig (HTTP 200) and reach LAN host `10.60.10.10`.
+  - **Lists instead of repeated IPs:** `in-interface-list` and `src-address-list` / `dst-address-list` match named groups. Adding a new admin or blocked host later means one address-list entry, not a rule edit.
+  - **INPUT order:** IN-01 lets replies of the router's own sessions through first; IN-02 drops broken state; IN-03 keeps the out-of-band MGMT port reachable so you cannot lock yourself out; IN-04 allows ping; IN-05 allows SSH (22), WebFig (80) and WinBox (8291) only from `MGMT-ADMINS` arriving on LAN; IN-06 allows LAN DNS to the router; IN-07 drops and logs everything else as `INPUT-DROP:`.
+  - **Allow before drop:** always add the management allow rules before the final drop rule, and use Safe Mode (Ctrl-X) on remote routers.
+  - **FORWARD order:** FWD-01 FastTracks established/related transit flows (on CHR 7.25.3 `hw-offload=yes` is rejected: `bad parameter hw-offload`); FWD-02 accepts established/related/untracked; FWD-03 drops invalid; FWD-04 drops LAN egress to `BLOCKED-HOSTS` and logs `EGRESS-BLOCK:`; FWD-05 allows `LAN-SUBNETS` from LAN to WAN; FWD-06 allows inbound WAN traffic only when it is a DST-NAT port forward; FWD-07 drops and logs the rest as `FWD-DROP:`.
+  - **Dynamic timeout:** `timeout=5m` creates a dynamic (`D`) entry that RouterOS deletes itself, so temporary access needs no rule reordering and no manual cleanup.

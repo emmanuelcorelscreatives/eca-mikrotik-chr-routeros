@@ -1,0 +1,407 @@
+
+=== 01_version [edge-fw] ===
+$ /system/resource/print
+uptime: 41s                                       
+                  version: 7.25.3                                    
+               build-time: 2026-12-07 12:09:26                       
+          minimum-version: 7.1                                       
+              free-memory: 43.7MiB                                   
+             total-memory: 256.0MiB                                  
+                      cpu: QEMU                                      
+                cpu-count: 1                                         
+            cpu-frequency: 2400MHz                                   
+                 cpu-load: 28%                                       
+           free-hdd-space: 69.1MiB                                   
+          total-hdd-space: 89.2MiB                                   
+  write-sect-since-reboot: 1776                                      
+         write-sect-total: 1776                                      
+        architecture-name: x86_64                                    
+               board-name: CHR QEMU Standard PC (i440FX + PIIX, 1996)
+                 platform: MikroTik
+
+=== 02_edge_ip [edge-fw] ===
+$ /ip/address/print
+Flags: D - DYNAMIC
+Columns: ADDRESS, NETWORK, INTERFACE, VRF
+#   ADDRESS         NETWORK      INTERFACE  VRF 
+0 D 10.0.2.15/24    10.0.2.0     ether1     main
+1   203.0.113.2/30  203.0.113.0  ether2     main
+2   10.60.10.1/24   10.60.10.0   ether3     main
+
+=== 03_lan_ip [lan-client] ===
+$ /ip/address/print
+Flags: D - DYNAMIC
+Columns: ADDRESS, NETWORK, INTERFACE, VRF
+#   ADDRESS         NETWORK     INTERFACE  VRF 
+0 D 10.0.2.15/24    10.0.2.0    ether1     main
+;;; Admin-Workstation
+1   10.60.10.10/24  10.60.10.0  ether2     main
+;;; Regular-LAN-User
+2   10.60.10.50/24  10.60.10.0  ether2     main
+
+=== 04_wan_ip [wan-host] ===
+$ /ip/address/print
+Flags: D - DYNAMIC
+Columns: ADDRESS, NETWORK, INTERFACE, VRF
+#   ADDRESS           NETWORK        INTERFACE   VRF 
+0 D 10.0.2.15/24      10.0.2.0       ether1      main
+1   203.0.113.1/30    203.0.113.0    ether2      main
+2   198.51.100.80/32  198.51.100.80  bridge-ext  main
+3   198.51.100.99/32  198.51.100.99  bridge-ext  main
+
+=== 05_empty_filter [edge-fw] ===
+$ /ip/firewall/filter/print
+
+
+=== 06_wan_ping_edge [wan-host] ===
+$ /ping 203.0.113.2 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 203.0.113.2                                56  64 12ms236us 
+    1 203.0.113.2                                56  64 2ms76us   
+    2 203.0.113.2                                56  64 2ms109us  
+    sent=3 received=3 packet-loss=0% min-rtt=2ms76us avg-rtt=5ms473us 
+   max-rtt=12ms236us
+
+=== 07_wan_http_edge_open [wan-host] ===
+$ /tool/fetch url="http://203.0.113.2/" mode=http output=none
+status: connecting
+
+      status: finished
+        code: 200     
+  downloaded: 1KiB    
+       total: 1KiB    
+    duration: 1s
+
+=== 08_wan_ping_lan_unsolicited [wan-host] ===
+$ /ping 10.60.10.10 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 10.60.10.10                                56  63 6ms290us  
+    1 10.60.10.10                                56  63 2ms647us  
+    2 10.60.10.10                                56  63 2ms425us  
+    sent=3 received=3 packet-loss=0% min-rtt=2ms425us avg-rtt=3ms787us 
+   max-rtt=6ms290us
+
+=== 09_lan_user_http_edge_open [lan-client] ===
+$ /tool/fetch url="http://10.60.10.1/" src-address=10.60.10.50 mode=http output=none
+status: connecting
+
+      status: finished
+        code: 200     
+  downloaded: 1KiB    
+       total: 1KiB    
+    duration: 1s
+
+=== 10_iflist_create [edge-fw] ===
+$ /interface/list/add name=WAN; /interface/list/add name=LAN; /interface/list/add name=MGMT
+
+
+=== 11_iflist_members [edge-fw] ===
+$ /interface/list/member/add list=MGMT interface=ether1; /interface/list/member/add list=WAN interface=ether2; /interface/list/member/add list=LAN interface=ether3
+
+
+=== 12_iflist_print [edge-fw] ===
+$ /interface/list/member/print
+Columns: LIST, INTERFACE
+# LIST  INTERFACE
+0 MGMT  ether1   
+1 WAN   ether2   
+2 LAN   ether3
+
+=== 13_addrlist_create [edge-fw] ===
+$ /ip/firewall/address-list/add list=MGMT-ADMINS address=10.60.10.10 comment="Ops Admin Workstation"; /ip/firewall/address-list/add list=LAN-SUBNETS address=10.60.10.0/24 comment="Trusted Internal LAN"; /ip/firewall/address-list/add list=BLOCKED-HOSTS address=198.51.100.99 comment="Blocked External Target"
+
+
+=== 14_addrlist_print [edge-fw] ===
+$ /ip/firewall/address-list/print
+Columns: LIST, ADDRESS, CREATION-TIME
+# LIST           ADDRESS        CREATION-TIME      
+;;; Ops Admin Workstation
+0 MGMT-ADMINS    10.60.10.10    2026-12-30 01:46:49
+;;; Trusted Internal LAN
+1 LAN-SUBNETS    10.60.10.0/24  2026-12-30 01:46:49
+;;; Blocked External Target
+2 BLOCKED-HOSTS  198.51.100.99  2026-12-30 01:46:49
+
+=== 15_input_rule_1 [edge-fw] ===
+$ /ip/firewall/filter/add chain=input connection-state=established,related,untracked action=accept comment="IN-01: Accept established/related/untracked"
+
+
+=== 15_input_rule_2 [edge-fw] ===
+$ /ip/firewall/filter/add chain=input connection-state=invalid action=drop comment="IN-02: Drop invalid packets"
+
+
+=== 15_input_rule_3 [edge-fw] ===
+$ /ip/firewall/filter/add chain=input in-interface-list=MGMT action=accept comment="IN-03: Accept out-of-band MGMT port"
+
+
+=== 15_input_rule_4 [edge-fw] ===
+$ /ip/firewall/filter/add chain=input protocol=icmp action=accept comment="IN-04: Accept ICMP diagnostics"
+
+
+=== 15_input_rule_5 [edge-fw] ===
+$ /ip/firewall/filter/add chain=input in-interface-list=LAN src-address-list=MGMT-ADMINS protocol=tcp dst-port=22,80,8291 action=accept comment="IN-05: Accept SSH/WebFig/WinBox from MGMT-ADMINS"
+
+
+=== 15_input_rule_6 [edge-fw] ===
+$ /ip/firewall/filter/add chain=input in-interface-list=LAN protocol=udp dst-port=53 action=accept comment="IN-06: Accept LAN DNS (UDP/53)"
+
+
+=== 15_input_rule_7 [edge-fw] ===
+$ /ip/firewall/filter/add chain=input action=drop log=yes log-prefix="INPUT-DROP: " comment="IN-07: Default-deny all other input"
+
+
+=== 16_input_print [edge-fw] ===
+$ /ip/firewall/filter/print where chain=input
+Flags: I - INVALID
+0    ;;; IN-01: Accept established/related/untracked
+     chain=input action=accept connection-state=established,related,untracked
+ 
+1  I ;;; IN-02: Drop invalid packets
+     chain=input action=drop connection-state=invalid
+ 
+2  I ;;; IN-03: Accept out-of-band MGMT port
+     chain=input action=accept in-interface-list=MGMT
+ 
+3  I ;;; IN-04: Accept ICMP diagnostics
+     chain=input action=accept protocol=icmp
+ 
+4  I ;;; IN-05: Accept SSH/WebFig/WinBox from MGMT-ADMINS
+     chain=input action=accept protocol=tcp src-address-list=MGMT-ADMINS
+     in-interface-list=LAN dst-port=22,80,8291
+ 
+5  I ;;; IN-06: Accept LAN DNS (UDP/53)
+     chain=input action=accept protocol=udp in-interface-list=LAN dst-port=53
+ 
+6  I ;;; IN-07: Default-deny all other input
+     chain=input action=drop log=yes log-prefix="INPUT-DROP: "
+
+=== 17_verify_admin_webfig [lan-client] ===
+$ /tool/fetch url="http://10.60.10.1/" src-address=10.60.10.10 mode=http output=none
+status: requesting
+
+      status: finished
+        code: 200     
+  downloaded: 1KiB    
+       total: 1KiB    
+    duration: 1s
+
+=== 18_verify_reguser_blocked [lan-client] ===
+$ /tool/fetch url="http://10.60.10.1/" src-address=10.60.10.50 mode=http output=none duration=3s
+status: connecting
+
+  status: connecting
+
+  status: connecting
+
+=== 19_verify_wan_http_blocked [wan-host] ===
+$ /tool/fetch url="http://203.0.113.2/" mode=http output=none duration=3s
+status: connecting
+
+  status: connecting
+
+  status: connecting
+
+=== 20_verify_wan_icmp_allowed [wan-host] ===
+$ /ping 203.0.113.2 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 203.0.113.2                                56  64 3ms538us  
+    1 203.0.113.2                                56  64 1ms620us  
+    2 203.0.113.2                                56  64 1ms546us  
+    sent=3 received=3 packet-loss=0% min-rtt=1ms546us avg-rtt=2ms234us 
+   max-rtt=3ms538us
+
+=== 21_input_stats [edge-fw] ===
+$ /ip/firewall/filter/print stats where chain=input
+Columns: CHAIN, ACTION, BYTES, PACKETS
+# CHAIN  ACTION  BYTES  PACKETS
+;;; IN-01: Accept established/related/untracked
+0 input  accept  6 853       69
+;;; IN-02: Drop invalid packets
+1 input  drop        0        0
+;;; IN-03: Accept out-of-band MGMT port
+2 input  accept      0        0
+;;; IN-04: Accept ICMP diagnostics
+3 input  accept     56        1
+;;; IN-05: Accept SSH/WebFig/WinBox from MGMT-ADMINS
+4 input  accept      0        0
+;;; IN-06: Accept LAN DNS (UDP/53)
+5 input  accept      0        0
+;;; IN-07: Default-deny all other input
+6 input  drop      600        6
+
+=== 22_input_logs [edge-fw] ===
+$ /log/print where message~"INPUT-DROP"
+2026-12-30 01:46:49 system,info filter rule added by ssh-cmd:admin+ct@10.0.2.2 (*7 = /ip firewall filter add action=drop chain=input comment="IN-07: Default-deny all other input" log=yes log-prefix="INPUT-DROP: ")
+ 2026-12-30 01:46:50 firewall,info INPUT-DROP:  input: in:ether3 out:(unknown 0), connection-state:new src-mac 52:54:00:27:03:02, proto TCP (SYN), 10.60.10.50:55129->10.60.10.1:80, len 60
+ 2026-12-30 01:46:51 firewall,info INPUT-DROP:  input: in:ether3 out:(unknown 0), connection-state:new src-mac 52:54:00:27:03:02, proto TCP (SYN), 10.60.10.50:55129->10.60.10.1:80, len 60
+ 2026-12-30 01:46:52 firewall,info INPUT-DROP:  input: in:ether3 out:(unknown 0), connection-state:new src-mac 52:54:00:27:03:02, proto UDP, 10.60.10.10:5678->255.255.255.255:5678, len 181
+ 2026-12-30 01:46:52 firewall,info INPUT-DROP:  input: in:ether2 out:(unknown 0), connection-state:new src-mac 52:54:00:27:01:02, proto UDP, 203.0.113.1:5678->255.255.255.255:5678, len 179
+ 2026-12-30 01:46:53 firewall,info INPUT-DROP:  input: in:ether2 out:(unknown 0), connection-state:new src-mac 52:54:00:27:01:02, proto TCP (SYN), 203.0.113.1:50282->203.0.113.2:80, len 60
+ 2026-12-30 01:46:54 firewall,info INPUT-DROP:  input: in:ether2 out:(unknown 0), connection-state:new src-mac 52:54:00:27:01:02, proto TCP (SYN), 203.0.113.1:50282->203.0.113.2:80, len 60
+
+=== 23_fwd_rule_1 [edge-fw] ===
+$ /ip/firewall/filter/add chain=forward connection-state=established,related action=fasttrack-connection hw-offload=yes comment="FWD-01: FastTrack established/related"
+bad parameter hw-offload (line 1 column 118)
+
+=== 23_fwd_rule_2 [edge-fw] ===
+$ /ip/firewall/filter/add chain=forward connection-state=established,related,untracked action=accept comment="FWD-02: Accept established/related/untracked"
+
+
+=== 23_fwd_rule_3 [edge-fw] ===
+$ /ip/firewall/filter/add chain=forward connection-state=invalid action=drop comment="FWD-03: Drop invalid forward packets"
+
+
+=== 23_fwd_rule_4 [edge-fw] ===
+$ /ip/firewall/filter/add chain=forward in-interface-list=LAN dst-address-list=BLOCKED-HOSTS action=drop log=yes log-prefix="EGRESS-BLOCK: " comment="FWD-04: Block LAN egress to BLOCKED-HOSTS"
+
+
+=== 23_fwd_rule_5 [edge-fw] ===
+$ /ip/firewall/filter/add chain=forward in-interface-list=LAN out-interface-list=WAN src-address-list=LAN-SUBNETS action=accept comment="FWD-05: Allow trusted LAN-SUBNETS to WAN"
+
+
+=== 23_fwd_rule_6 [edge-fw] ===
+$ /ip/firewall/filter/add chain=forward in-interface-list=WAN connection-nat-state=dstnat action=accept comment="FWD-06: Allow explicit DST-NAT port forwards"
+
+
+=== 23_fwd_rule_7 [edge-fw] ===
+$ /ip/firewall/filter/add chain=forward action=drop log=yes log-prefix="FWD-DROP: " comment="FWD-07: Default-deny all other forward traffic"
+
+
+=== 24_fwd_print [edge-fw] ===
+$ /ip/firewall/filter/print where chain=forward
+Flags: I - INVALID
+ 7    ;;; FWD-02: Accept established/related/untracked
+      chain=forward action=accept
+      connection-state=established,related,untracked
+ 
+ 8  I ;;; FWD-03: Drop invalid forward packets
+      chain=forward action=drop connection-state=invalid
+ 
+ 9  I ;;; FWD-04: Block LAN egress to BLOCKED-HOSTS
+      chain=forward action=drop dst-address-list=BLOCKED-HOSTS
+      in-interface-list=LAN log=yes log-prefix="EGRESS-BLOCK: "
+ 
+10  I ;;; FWD-05: Allow trusted LAN-SUBNETS to WAN
+      chain=forward action=accept src-address-list=LAN-SUBNETS
+      in-interface-list=LAN out-interface-list=WAN
+ 
+11  I ;;; FWD-06: Allow explicit DST-NAT port forwards
+      chain=forward action=accept connection-nat-state=dstnat
+      in-interface-list=WAN
+ 
+12  I ;;; FWD-07: Default-deny all other forward traffic
+      chain=forward action=drop log=yes log-prefix="FWD-DROP: "
+
+=== 25_verify_lan_to_allowed_ext [lan-client] ===
+$ /ping 198.51.100.80 src-address=10.60.10.10 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 198.51.100.80                              56  63 8ms983us  
+    1 198.51.100.80                              56  63 2ms761us  
+    2 198.51.100.80                              56  63 2ms499us  
+    sent=3 received=3 packet-loss=0% min-rtt=2ms499us avg-rtt=4ms747us 
+   max-rtt=8ms983us
+
+=== 26_verify_lan_to_blocked_ext [lan-client] ===
+$ /ping 198.51.100.99 src-address=10.60.10.10 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 198.51.100.99                                                timeout     
+    1 198.51.100.99                                                timeout     
+    2 198.51.100.99                                                timeout     
+    sent=3 received=0 packet-loss=100%
+
+=== 27_verify_wan_to_lan_dropped [wan-host] ===
+$ /ping 10.60.10.10 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 10.60.10.10                                                  timeout     
+    1 10.60.10.10                                                  timeout     
+    2 10.60.10.10                                                  timeout     
+    sent=3 received=0 packet-loss=100%
+
+=== 28_fwd_stats [edge-fw] ===
+$ /ip/firewall/filter/print stats where chain=forward
+Columns: CHAIN, ACTION, BYTES, PACKETS
+ # CHAIN    ACTION  BYTES  PACKETS
+;;; FWD-02: Accept established/related/untracked
+ 7 forward  accept    280        5
+;;; FWD-03: Drop invalid forward packets
+ 8 forward  drop        0        0
+;;; FWD-04: Block LAN egress to BLOCKED-HOSTS
+ 9 forward  drop      168        3
+;;; FWD-05: Allow trusted LAN-SUBNETS to WAN
+10 forward  accept      0        0
+;;; FWD-06: Allow explicit DST-NAT port forwards
+11 forward  accept      0        0
+;;; FWD-07: Default-deny all other forward traffic
+12 forward  drop      168        3
+
+=== 29_fwd_logs [edge-fw] ===
+$ /log/print where message~"EGRESS-BLOCK|FWD-DROP"
+2026-12-30 01:46:58 system,info filter rule added by ssh-cmd:admin+ct@10.0.2.2 (*A = /ip firewall filter add action=drop chain=forward comment="FWD-04: Block LAN egress to BLOCKED-HOSTS" dst-address-list=BLOCKED-HOSTS in-interface-list=LAN log=yes log-prefix="EGRESS-BLOCK: ")
+ 2026-12-30 01:46:58 system,info filter rule added by ssh-cmd:admin+ct@10.0.2.2 (*D = /ip firewall filter add action=drop chain=forward comment="FWD-07: Default-deny all other forward traffic" log=yes log-prefix="FWD-DROP: ")
+ 2026-12-30 01:47:01 firewall,info EGRESS-BLOCK:  forward: in:ether3 out:ether2, connection-state:new src-mac 52:54:00:27:03:02, proto ICMP (type 8, code 0), 10.60.10.10->198.51.100.99, len 56
+ 2026-12-30 01:47:02 firewall,info EGRESS-BLOCK:  forward: in:ether3 out:ether2, connection-state:new src-mac 52:54:00:27:03:02, proto ICMP (type 8, code 0), 10.60.10.10->198.51.100.99, len 56
+ 2026-12-30 01:47:03 firewall,info EGRESS-BLOCK:  forward: in:ether3 out:ether2, connection-state:new src-mac 52:54:00:27:03:02, proto ICMP (type 8, code 0), 10.60.10.10->198.51.100.99, len 56
+ 2026-12-30 01:47:04 firewall,info FWD-DROP:  forward: in:ether2 out:ether3, connection-state:new src-mac 52:54:00:27:01:02, proto ICMP (type 8, code 0), 203.0.113.1->10.60.10.10, len 56
+ 2026-12-30 01:47:05 firewall,info FWD-DROP:  forward: in:ether2 out:ether3, connection-state:new src-mac 52:54:00:27:01:02, proto ICMP (type 8, code 0), 203.0.113.1->10.60.10.10, len 56
+ 2026-12-30 01:47:06 firewall,info FWD-DROP:  forward: in:ether2 out:ether3, connection-state:new src-mac 52:54:00:27:01:02, proto ICMP (type 8, code 0), 203.0.113.1->10.60.10.10, len 56
+
+=== 30_addrlist_temp_add [edge-fw] ===
+$ /ip/firewall/address-list/add list=MGMT-ADMINS address=10.60.10.50 timeout=5m comment="Temp Maintenance Access"
+
+
+=== 31_addrlist_print_after [edge-fw] ===
+$ /ip/firewall/address-list/print
+Flags: D - DYNAMIC
+Columns: LIST, ADDRESS, CREATION-TIME, TIMEOUT
+#   LIST           ADDRESS        CREATION-TIME        TIMEOUT
+;;; Ops Admin Workstation
+0   MGMT-ADMINS    10.60.10.10    2026-12-30 01:46:49         
+;;; Trusted Internal LAN
+1   LAN-SUBNETS    10.60.10.0/24  2026-12-30 01:46:49         
+;;; Blocked External Target
+2   BLOCKED-HOSTS  198.51.100.99  2026-12-30 01:46:49         
+;;; Temp Maintenance Access
+3 D MGMT-ADMINS    10.60.10.50    2026-12-30 01:47:07  4m59s
+
+=== 32_verify_reguser_now_allowed [lan-client] ===
+$ /tool/fetch url="http://10.60.10.1/" src-address=10.60.10.50 mode=http output=none
+status: connecting
+
+  status: connecting
+
+      status: finished
+        code: 200     
+  downloaded: 1KiB    
+       total: 1KiB    
+    duration: 1s
+
+=== 33_all_filter_stats [edge-fw] ===
+$ /ip/firewall/filter/print stats
+Columns: CHAIN, ACTION, BYTES, PACKETS
+ # CHAIN    ACTION   BYTES  PACKETS
+;;; IN-01: Accept established/related/untracked
+ 0 input    accept  18 930      198
+;;; IN-02: Drop invalid packets
+ 1 input    drop         0        0
+;;; IN-03: Accept out-of-band MGMT port
+ 2 input    accept       0        0
+;;; IN-04: Accept ICMP diagnostics
+ 3 input    accept      56        1
+;;; IN-05: Accept SSH/WebFig/WinBox from MGMT-ADMINS
+ 4 input    accept      60        1
+;;; IN-06: Accept LAN DNS (UDP/53)
+ 5 input    accept       0        0
+;;; IN-07: Default-deny all other input
+ 6 input    drop       660        7
+;;; FWD-02: Accept established/related/untracked
+ 7 forward  accept     280        5
+;;; FWD-03: Drop invalid forward packets
+ 8 forward  drop         0        0
+;;; FWD-04: Block LAN egress to BLOCKED-HOSTS
+ 9 forward  drop       168        3
+;;; FWD-05: Allow trusted LAN-SUBNETS to WAN
+10 forward  accept       0        0
+;;; FWD-06: Allow explicit DST-NAT port forwards
+11 forward  accept       0        0
+;;; FWD-07: Default-deny all other forward traffic
+12 forward  drop       168        3

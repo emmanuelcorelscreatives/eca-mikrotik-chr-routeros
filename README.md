@@ -5,7 +5,7 @@
 
 Official hands-on lab repository for **MikroTik CHR & RouterOS: From Basics to Advanced Networking** by **Emmanuel Corels** (**Emmanuel Corels Academy**, www.emmanuelcorels.com).
 
-> **Copy-Paste Command Reference:** Start here → **[COMMANDS_AND_EXPLANATIONS.md](COMMANDS_AND_EXPLANATIONS.md)** (and printable **[COMMANDS_AND_EXPLANATIONS.pdf](COMMANDS_AND_EXPLANATIONS.pdf)**) — verified RouterOS v7 commands and concise line-by-line *how-and-why* explanations for **Lessons 1–26**.
+> **Copy-Paste Command Reference:** Start here → **[COMMANDS_AND_EXPLANATIONS.md](COMMANDS_AND_EXPLANATIONS.md)** (and printable **[COMMANDS_AND_EXPLANATIONS.pdf](COMMANDS_AND_EXPLANATIONS.pdf)**) — verified RouterOS v7 commands and concise line-by-line *how-and-why* explanations for **Lessons 1–27**.
 
 ## Course Structure
 
