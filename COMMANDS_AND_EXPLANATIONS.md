@@ -353,3 +353,43 @@ ping -c 2 127.0.0.1
   - **Allow before drop:** always add the management allow rules before the final drop rule, and use Safe Mode (Ctrl-X) on remote routers.
   - **FORWARD order:** FWD-01 FastTracks established/related transit flows (on CHR 7.25.3 `hw-offload=yes` is rejected: `bad parameter hw-offload`); FWD-02 accepts established/related/untracked; FWD-03 drops invalid; FWD-04 drops LAN egress to `BLOCKED-HOSTS` and logs `EGRESS-BLOCK:`; FWD-05 allows `LAN-SUBNETS` from LAN to WAN; FWD-06 allows inbound WAN traffic only when it is a DST-NAT port forward; FWD-07 drops and logs the rest as `FWD-DROP:`.
   - **Dynamic timeout:** `timeout=5m` creates a dynamic (`D`) entry that RouterOS deletes itself, so temporary access needs no rule reordering and no manual cleanup.
+
+
+---
+
+## Stage 6, Lesson 28 — Port Knocking & Dynamic Address Lists
+
+**Goal:** Replace static wide-open WAN SSH with dynamic, RAM-only address lists that automatically ban brute-force scanners in 4 attempts and hide SSH behind a stealth 3-port knocking sequence (`4101 -> 7202 -> 9303`).
+
+### 1. 3-Stage Dynamic SSH Brute-Force Trap (Highest Stage First)
+```rsc
+/ip/firewall/filter/add chain=input in-interface=ether2 protocol=tcp dst-port=22 src-address-list=SSH-BLACKLIST action=drop log=yes log-prefix="SSH-BRUTE-DROP: " comment="Drop-SSH-Blacklist"
+/ip/firewall/filter/add chain=input in-interface=ether2 protocol=tcp dst-port=22 connection-state=new src-address-list=SSH-STAGE-3 action=add-src-to-address-list address-list=SSH-BLACKLIST address-list-timeout=1d comment="SSH-Stage3-to-Blacklist"
+/ip/firewall/filter/add chain=input in-interface=ether2 protocol=tcp dst-port=22 connection-state=new src-address-list=SSH-STAGE-2 action=add-src-to-address-list address-list=SSH-STAGE-3 address-list-timeout=1m comment="SSH-Stage2-to-Stage3"
+/ip/firewall/filter/add chain=input in-interface=ether2 protocol=tcp dst-port=22 connection-state=new src-address-list=SSH-STAGE-1 action=add-src-to-address-list address-list=SSH-STAGE-2 address-list-timeout=1m comment="SSH-Stage1-to-Stage2"
+/ip/firewall/filter/add chain=input in-interface=ether2 protocol=tcp dst-port=22 connection-state=new action=add-src-to-address-list address-list=SSH-STAGE-1 address-list-timeout=1m comment="SSH-First-Attempt-Stage1"
+```
+
+### 2. Stealth 3-Port Knocking Sequence (`4101 -> 7202 -> 9303`)
+```rsc
+/ip/firewall/filter/add chain=input in-interface=ether2 src-address-list=SSH-BLACKLIST action=drop log=yes log-prefix="SSH-BRUTE-DROP: " comment="Drop-SSH-Blacklist"
+/ip/firewall/filter/add chain=input in-interface=ether2 protocol=tcp dst-port=4101 action=add-src-to-address-list address-list=KNOCK-STAGE-1 address-list-timeout=15s comment="Port-Knock-Stage-1"
+/ip/firewall/filter/add chain=input in-interface=ether2 protocol=tcp dst-port=7202 src-address-list=KNOCK-STAGE-1 action=add-src-to-address-list address-list=KNOCK-STAGE-2 address-list-timeout=15s comment="Port-Knock-Stage-2"
+/ip/firewall/filter/add chain=input in-interface=ether2 protocol=tcp dst-port=9303 src-address-list=KNOCK-STAGE-2 action=add-src-to-address-list address-list=KNOCK-UNLOCKED address-list-timeout=15m log=yes log-prefix="KNOCK-UNLOCK: " comment="Port-Knock-Unlock-SSH"
+/ip/firewall/filter/add chain=input in-interface=ether2 protocol=tcp dst-port=22 src-address-list=KNOCK-UNLOCKED action=accept comment="Allow-Knocked-SSH"
+/ip/firewall/filter/add chain=input in-interface=ether2 action=drop log=yes log-prefix="WAN-INPUT-DROP: " comment="Drop-All-Other-WAN"
+```
+
+### 3. Live Verification & Audit Commands
+```rsc
+/ip/firewall/address-list/print
+/ip/firewall/filter/print stats
+/log/print where topics~"firewall" and message~"SSH-BRUTE-DROP|KNOCK-UNLOCK|WAN-INPUT-DROP"
+```
+
+### How & Why It Works (Line-by-Line)
+- **Highest stage first:** `add-src-to-address-list` in `/ip/firewall/filter` automatically continues rule evaluation (RouterOS v7 does not take a `passthrough` parameter here). Placing Stage 3 above Stage 2 above Stage 1 guarantees one new TCP SYN promotes at most one stage per attempt; reversing the order causes a single packet to cascade straight into `SSH-BLACKLIST`.
+- **Dynamic (`D`) RAM-only entries:** `address-list-timeout` creates volatile RAM entries (`D` flag) with zero flash wear; expired timers auto-clean without rule edits and reset cleanly on reboot.
+- **Zero accept rules on knock ports:** Knock packets to TCP `4101`, `7202`, and `9303` match `add-src-to-address-list` and then fall through to `Drop-All-Other-WAN`, so external scanners receive zero TCP SYN-ACK or RST replies.
+- **Blacklist above knocking:** Dropping `SSH-BLACKLIST` across all WAN ports before Stage 1 prevents already-banned scanners from even attempting to knock.
+- **Production reality check:** Treat port knocking as defense-in-depth or an emergency fallback — use an encrypted VPN (WireGuard or TREJJ VPN) for routine remote management, keep unlock timeouts short (especially behind shared office NAT or carrier-grade NAT), and always pair with strong SSH key authentication.

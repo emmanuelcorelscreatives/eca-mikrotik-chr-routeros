@@ -1,0 +1,410 @@
+=== 01_edge_ip [edge-fw] ===
+$ /ip/address/print
+Flags: D - DYNAMIC
+Columns: ADDRESS, NETWORK, INTERFACE, VRF
+#   ADDRESS         NETWORK      INTERFACE  VRF 
+0 D 10.0.2.15/24    10.0.2.0     ether1     main
+;;; WAN-Uplink
+1   203.0.113.2/30  203.0.113.0  ether2     main
+;;; LAN-Gateway
+2   10.60.10.1/24   10.60.10.0   ether3     main
+
+=== 02_wan_ip [wan-host] ===
+$ /ip/address/print
+Flags: D - DYNAMIC
+Columns: ADDRESS, NETWORK, INTERFACE, VRF
+#   ADDRESS           NETWORK        INTERFACE   VRF 
+0 D 10.0.2.15/24      10.0.2.0       ether1      main
+;;; Remote-Admin-WAN
+1   203.0.113.1/30    203.0.113.0    ether2      main
+;;; External-Scanner-IP
+2   198.51.100.10/32  198.51.100.10  bridge-ext  main
+
+=== 03_lan_ip [lan-client] ===
+$ /ip/address/print
+Flags: D - DYNAMIC
+Columns: ADDRESS, NETWORK, INTERFACE, VRF
+#   ADDRESS         NETWORK     INTERFACE  VRF 
+0 D 10.0.2.15/24    10.0.2.0    ether1     main
+;;; Admin-Workstation
+1   10.60.10.10/24  10.60.10.0  ether2     main
+;;; Regular-LAN-User
+2   10.60.10.50/24  10.60.10.0  ether2     main
+
+=== 04_ping_wan_to_edge [wan-host] ===
+$ /ping 203.0.113.2 count=2
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 203.0.113.2                                                  timeout     
+    1 203.0.113.2                                                  timeout     
+    sent=2 received=0 packet-loss=100%
+
+=== 05_ping_attacker_to_edge [wan-host] ===
+$ /ping 203.0.113.2 src-address=198.51.100.10 count=2
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 203.0.113.2                                                  timeout     
+    1 203.0.113.2                                                  timeout     
+    sent=2 received=0 packet-loss=100%
+
+=== 06_naive_filter_rules [edge-fw] ===
+$ /ip/firewall/filter/print
+0  ;;; Lab-Mgmt-Safe
+   chain=input action=accept in-interface=ether1
+ 
+1  ;;; Allow-Established-Related
+   chain=input action=accept connection-state=established,related,untracked
+ 
+2  ;;; Drop-Invalid
+   chain=input action=drop connection-state=invalid
+ 
+3  ;;; Allow-LAN-Admin
+   chain=input action=accept src-address-list=MGMT-LAN in-interface=ether3
+ 
+4  ;;; NAIVE-OPEN-WAN-SSH
+   chain=input action=accept protocol=tcp in-interface=ether2 dst-port=22
+ 
+5  ;;; Drop-All-Other-WAN
+   chain=input action=drop in-interface=ether2 log=yes
+   log-prefix="WAN-INPUT-DROP: "
+
+=== 07_naive_ssh_probe_1 [wan-host] ===
+$ /tool/fetch url="http://203.0.113.2:22" src-address=198.51.100.10 duration=1s
+status: connecting
+
+failure: ERROR parsing http: error in line (/tool/fetch; line 1)
+
+=== 08_naive_ssh_probe_2 [wan-host] ===
+$ /tool/fetch url="http://203.0.113.2:22" src-address=198.51.100.10 duration=1s
+status: requesting
+
+failure: ERROR parsing http: error in line (/tool/fetch; line 1)
+
+=== 09_naive_stats [edge-fw] ===
+$ /ip/firewall/filter/print stats
+Columns: CHAIN, ACTION, BYTES, PACKETS
+# CHAIN  ACTION  BYTES  PACKETS
+;;; Lab-Mgmt-Safe
+0 input  accept  1 372       15
+;;; Allow-Established-Related
+1 input  accept    618        8
+;;; Drop-Invalid
+2 input  drop        0        0
+;;; Allow-LAN-Admin
+3 input  accept      0        0
+;;; NAIVE-OPEN-WAN-SSH
+4 input  accept    120        2
+;;; Drop-All-Other-WAN
+5 input  drop        0        0
+
+=== 10_bruteforce_rules [edge-fw] ===
+$ /ip/firewall/filter/print
+0  ;;; Lab-Mgmt-Safe
+    chain=input action=accept in-interface=ether1
+ 
+ 1  ;;; Allow-Established-Related
+    chain=input action=accept connection-state=established,related,untracked
+ 
+ 2  ;;; Drop-Invalid
+    chain=input action=drop connection-state=invalid
+ 
+ 3  ;;; Allow-LAN-Admin
+    chain=input action=accept src-address-list=MGMT-LAN in-interface=ether3
+ 
+ 4  ;;; Drop-SSH-Blacklist
+    chain=input action=drop protocol=tcp src-address-list=SSH-BLACKLIST
+    in-interface=ether2 dst-port=22 log=yes log-prefix="SSH-BRUTE-DROP: "
+ 
+ 5  ;;; SSH-Stage3-to-Blacklist
+    chain=input action=add-src-to-address-list connection-state=new
+    protocol=tcp src-address-list=SSH-STAGE-3 address-list=SSH-BLACKLIST
+    address-list-timeout=1d in-interface=ether2 dst-port=22
+ 
+ 6  ;;; SSH-Stage2-to-Stage3
+    chain=input action=add-src-to-address-list connection-state=new
+    protocol=tcp src-address-list=SSH-STAGE-2 address-list=SSH-STAGE-3
+    address-list-timeout=1m in-interface=ether2 dst-port=22
+ 
+ 7  ;;; SSH-Stage1-to-Stage2
+    chain=input action=add-src-to-address-list connection-state=new
+    protocol=tcp src-address-list=SSH-STAGE-1 address-list=SSH-STAGE-2
+    address-list-timeout=1m in-interface=ether2 dst-port=22
+ 
+ 8  ;;; SSH-First-Attempt-Stage1
+    chain=input action=add-src-to-address-list connection-state=new
+    protocol=tcp address-list=SSH-STAGE-1 address-list-timeout=1m
+    in-interface=ether2 dst-port=22
+ 
+ 9  ;;; Accept-NonBlacklisted-SSH
+    chain=input action=accept protocol=tcp in-interface=ether2 dst-port=22
+ 
+10  ;;; Drop-All-Other-WAN
+    chain=input action=drop in-interface=ether2 log=yes
+    log-prefix="WAN-INPUT-DROP: "
+
+=== 11_bruteforce_after_attempt_1 [edge-fw] ===
+$ /ip/firewall/address-list/print
+Flags: D - DYNAMIC
+Columns: LIST, ADDRESS, CREATION-TIME, TIMEOUT
+#   LIST         ADDRESS        CREATION-TIME        TIMEOUT
+;;; Admin-Workstation
+0   MGMT-LAN     10.60.10.10    2026-12-30 03:49:45         
+1 D SSH-STAGE-1  198.51.100.10  2026-12-30 03:49:50  58s
+
+=== 11_bruteforce_after_attempt_3 [edge-fw] ===
+$ /ip/firewall/address-list/print
+Flags: D - DYNAMIC
+Columns: LIST, ADDRESS, CREATION-TIME, TIMEOUT
+#   LIST         ADDRESS        CREATION-TIME        TIMEOUT
+;;; Admin-Workstation
+0   MGMT-LAN     10.60.10.10    2026-12-30 03:49:45         
+1 D SSH-STAGE-1  198.51.100.10  2026-12-30 03:49:50  55s    
+2 D SSH-STAGE-2  198.51.100.10  2026-12-30 03:49:52  57s    
+3 D SSH-STAGE-3  198.51.100.10  2026-12-30 03:49:53  58s
+
+=== 11_bruteforce_after_attempt_4 [edge-fw] ===
+$ /ip/firewall/address-list/print
+Flags: D - DYNAMIC
+Columns: LIST, ADDRESS, CREATION-TIME, TIMEOUT
+#   LIST         ADDRESS        CREATION-TIME        TIMEOUT
+;;; Admin-Workstation
+0   MGMT-LAN     10.60.10.10    2026-12-30 03:49:45         
+1 D SSH-STAGE-1  198.51.100.10  2026-12-30 03:49:50  55s    
+2 D SSH-STAGE-2  198.51.100.10  2026-12-30 03:49:52  56s    
+3 D SSH-STAGE-3  198.51.100.10  2026-12-30 03:49:53  58s
+
+=== 11_bruteforce_after_attempt_5 [edge-fw] ===
+$ /ip/firewall/address-list/print
+Flags: D - DYNAMIC
+Columns: LIST, ADDRESS, CREATION-TIME, TIMEOUT
+#   LIST           ADDRESS        CREATION-TIME        TIMEOUT  
+;;; Admin-Workstation
+0   MGMT-LAN       10.60.10.10    2026-12-30 03:49:45           
+1 D SSH-STAGE-1    198.51.100.10  2026-12-30 03:49:50  53s      
+2 D SSH-STAGE-2    198.51.100.10  2026-12-30 03:49:52  55s      
+3 D SSH-STAGE-3    198.51.100.10  2026-12-30 03:49:53  56s      
+4 D SSH-BLACKLIST  198.51.100.10  2026-12-30 03:49:54  23h59m58s
+
+=== 11b_attempt_5_client_output [wan-host] ===
+status: connecting
+
+=== 12_bruteforce_fw_log [edge-fw] ===
+$ /log/print where topics~"firewall" and message~"SSH-BRUTE-DROP"
+2026-12-30 03:49:54 firewall,info SSH-BRUTE-DROP:  input: in:ether2 out:(unknown 0), connection-state:new src-mac 52:54:00:28:01:02, proto TCP (SYN), 198.51.100.10:55431->203.0.113.2:22, len 60
+
+=== 13_bruteforce_stats [edge-fw] ===
+$ /ip/firewall/filter/print stats
+Columns: CHAIN, ACTION, BYTES, PACKETS
+ # CHAIN  ACTION                    BYTES  PACKETS
+;;; Lab-Mgmt-Safe
+ 0 input  accept                   13 888      143
+;;; Allow-Established-Related
+ 1 input  accept                    1 958       26
+;;; Drop-Invalid
+ 2 input  drop                          0        0
+;;; Allow-LAN-Admin
+ 3 input  accept                        0        0
+;;; Drop-SSH-Blacklist
+ 4 input  drop                         60        1
+;;; SSH-Stage3-to-Blacklist
+ 5 input  add-src-to-address-list      60        1
+;;; SSH-Stage2-to-Stage3
+ 6 input  add-src-to-address-list     120        2
+;;; SSH-Stage1-to-Stage2
+ 7 input  add-src-to-address-list     180        3
+;;; SSH-First-Attempt-Stage1
+ 8 input  add-src-to-address-list     240        4
+;;; Accept-NonBlacklisted-SSH
+ 9 input  accept                      240        4
+;;; Drop-All-Other-WAN
+10 input  drop                          0        0
+
+=== 14_portknock_rules [edge-fw] ===
+$ /ip/firewall/filter/print
+0  ;;; Lab-Mgmt-Safe
+   chain=input action=accept in-interface=ether1
+ 
+1  ;;; Allow-Established-Related
+   chain=input action=accept connection-state=established,related,untracked
+ 
+2  ;;; Drop-Invalid
+   chain=input action=drop connection-state=invalid
+ 
+3  ;;; Allow-LAN-Admin
+   chain=input action=accept src-address-list=MGMT-LAN in-interface=ether3
+ 
+4  ;;; Drop-SSH-Blacklist
+   chain=input action=drop src-address-list=SSH-BLACKLIST in-interface=ether2
+   log=yes log-prefix="SSH-BRUTE-DROP: "
+ 
+5  ;;; Port-Knock-Stage-1
+   chain=input action=add-src-to-address-list protocol=tcp
+   address-list=KNOCK-STAGE-1 address-list-timeout=15s in-interface=ether2
+   dst-port=4101
+ 
+6  ;;; Port-Knock-Stage-2
+   chain=input action=add-src-to-address-list protocol=tcp
+   src-address-list=KNOCK-STAGE-1 address-list=KNOCK-STAGE-2
+   address-list-timeout=15s in-interface=ether2 dst-port=7202
+ 
+7  ;;; Port-Knock-Unlock-SSH
+   chain=input action=add-src-to-address-list protocol=tcp
+   src-address-list=KNOCK-STAGE-2 address-list=KNOCK-UNLOCKED
+   address-list-timeout=15m in-interface=ether2 dst-port=9303 log=yes
+   log-prefix="KNOCK-UNLOCK: "
+ 
+8  ;;; Allow-Knocked-SSH
+   chain=input action=accept protocol=tcp src-address-list=KNOCK-UNLOCKED
+   in-interface=ether2 dst-port=22
+ 
+9  ;;; Drop-All-Other-WAN
+   chain=input action=drop in-interface=ether2 log=yes
+   log-prefix="WAN-INPUT-DROP: "
+
+=== 15_ssh_before_knock [wan-host] ===
+$ /tool/fetch url="http://203.0.113.2:22" src-address=203.0.113.1 duration=2s
+status: connecting
+
+  status: connecting
+
+=== 16_log_before_knock [edge-fw] ===
+$ /log/print where topics~"firewall" and message~"WAN-INPUT-DROP"
+2026-12-30 03:48:37 firewall,info WAN-INPUT-DROP:  input: in:ether2 out:(unknown 0), connection-state:new src-mac 52:54:00:28:01:02, proto TCP (SYN), 198.51.100.10:47843->203.0.113.2:22, len 60
+ 2026-12-30 03:48:43 firewall,info WAN-INPUT-DROP:  input: in:ether2 out:(unknown 0), connection-state:new src-mac 52:54:00:28:01:02, proto TCP (SYN), 203.0.113.1:39813->203.0.113.2:22, len 60
+ 2026-12-30 03:48:44 firewall,info WAN-INPUT-DROP:  input: in:ether2 out:(unknown 0), connection-state:new src-mac 52:54:00:28:01:02, proto TCP (SYN), 203.0.113.1:39813->203.0.113.2:22, len 60
+ 2026-12-30 03:48:45 firewall,info WAN-INPUT-DROP:  input: in:ether2 out:(unknown 0), connection-state:new src-mac 52:54:00:28:01:02, proto UDP, 203.0.113.1:5678->255.255.255.255:5678, len 179
+ 2026-12-30 03:48:45 firewall,info WAN-INPUT-DROP:  input: in:ether2 out:(unknown 0), connection-state:new src-mac 52:54:00:28:01:02, proto TCP (SYN), 203.0.113.1:51003->203.0.113.2:7202, len 60
+ 2026-12-30 03:48:46 firewall,info WAN-INPUT-DROP:  input: in:ether2 out:(unknown 0), connection-state:new src-mac 52:54:00:28:01:02, proto TCP (SYN), 203.0.113.1:37517->203.0.113.2:9303, len 60
+ 2026-12-30 03:48:47 firewall,info WAN-INPUT-DROP:  input: in:ether2 out:(unknown 0), connection-state:new src-mac 52:54:00:28:01:02, proto TCP (SYN), 203.0.113.1:57793->203.0.113.2:4101, len 60
+ 2026-12-30 03:48:48 firewall,info WAN-INPUT-DROP:  input: in:ether2 out:(unknown 0), connection-state:new src-mac 52:54:00:28:01:02, proto TCP (SYN), 203.0.113.1:46511->203.0.113.2:7202, len 60
+ 2026-12-30 03:48:49 firewall,info WAN-INPUT-DROP:  input: in:ether2 out:(unknown 0), connection-state:new src-mac 52:54:00:28:01:02, proto TCP (SYN), 203.0.113.1:40157->203.0.113.2:9303, len 60
+ 2026-12-30 03:48:51 firewall,info WAN-INPUT-DROP:  input: in:ether2 out:(unknown 0), connection-state:new src-mac 52:54:00:28:01:02, proto TCP (SYN), 198.51.100.10:41859->203.0.113.2:4101, len 60
+ 2026-12-30 03:49:15 firewall,info WAN-INPUT-DROP:  input: in:ether2 out:(unknown 0), connection-state:new src-mac 52:54:00:28:01:02, proto UDP, 203.0.113.1:5678->255.255.255.255:5678, len 179
+ 2026-12-30 03:49:40 firewall,info WAN-INPUT-DROP:  input: in:ether2 out:(unknown 0), connection-state:new src-mac 52:54:00:28:01:02, proto ICMP (type 8, code 0), 203.0.113.1->203.0.113.2, len 56
+ 2026-12-30 03:49:41 firewall,info WAN-INPUT-DROP:  input: in:ether2 out:(unknown 0), connection-state:new src-mac 52:54:00:28:01:02, proto ICMP (type 8, code 0), 203.0.113.1->203.0.113.2, len 56
+ 2026-12-30 03:49:42 firewall,info WAN-INPUT-DROP:  input: in:ether2 out:(unknown 0), connection-state:new src-mac 52:54:00:28:01:02, proto ICMP (type 8, code 0), 198.51.100.10->203.0.113.2, len 56
+ 2026-12-30 03:49:43 firewall,info WAN-INPUT-DROP:  input: in:ether2 out:(unknown 0), connection-state:new src-mac 52:54:00:28:01:02, proto ICMP (type 8, code 0), 198.51.100.10->203.0.113.2, len 56
+ 2026-12-30 03:49:45 firewall,info WAN-INPUT-DROP:  input: in:ether2 out:(unknown 0), connection-state:new src-mac 52:54:00:28:01:02, proto UDP, 203.0.113.1:5678->255.255.255.255:5678, len 179
+ 2026-12-30 03:49:57 firewall,info WAN-INPUT-DROP:  input: in:ether2 out:(unknown 0), connection-state:new src-mac 52:54:00:28:01:02, proto TCP (SYN), 203.0.113.1:55945->203.0.113.2:22, len 60
+ 2026-12-30 03:49:58 firewall,info WAN-INPUT-DROP:  input: in:ether2 out:(unknown 0), connection-state:new src-mac 52:54:00:28:01:02, proto TCP (SYN), 203.0.113.1:55945->203.0.113.2:22, len 60
+
+=== 17_addrlist_after_wrong_knock [edge-fw] ===
+$ /ip/firewall/address-list/print where list~"KNOCK"
+
+
+=== 18_after_knock_1 [edge-fw] ===
+$ /ip/firewall/address-list/print where list~"KNOCK"
+Flags: D - DYNAMIC
+Columns: LIST, ADDRESS, CREATION-TIME, TIMEOUT
+#   LIST           ADDRESS      CREATION-TIME        TIMEOUT
+5 D KNOCK-STAGE-1  203.0.113.1  2026-12-30 03:50:02  13s
+
+=== 19_after_knock_2 [edge-fw] ===
+$ /ip/firewall/address-list/print where list~"KNOCK"
+Flags: D - DYNAMIC
+Columns: LIST, ADDRESS, CREATION-TIME, TIMEOUT
+#   LIST           ADDRESS      CREATION-TIME        TIMEOUT
+5 D KNOCK-STAGE-1  203.0.113.1  2026-12-30 03:50:02  11s    
+6 D KNOCK-STAGE-2  203.0.113.1  2026-12-30 03:50:04  13s
+
+=== 20_after_knock_3 [edge-fw] ===
+$ /ip/firewall/address-list/print
+Flags: D - DYNAMIC
+Columns: LIST, ADDRESS, CREATION-TIME, TIMEOUT
+#   LIST            ADDRESS        CREATION-TIME        TIMEOUT  
+;;; Admin-Workstation
+0   MGMT-LAN        10.60.10.10    2026-12-30 03:49:45           
+1 D SSH-STAGE-1     198.51.100.10  2026-12-30 03:49:50  43s      
+2 D SSH-STAGE-2     198.51.100.10  2026-12-30 03:49:52  44s      
+3 D SSH-STAGE-3     198.51.100.10  2026-12-30 03:49:53  45s      
+4 D SSH-BLACKLIST   198.51.100.10  2026-12-30 03:49:54  23h59m47s
+5 D KNOCK-STAGE-1   203.0.113.1    2026-12-30 03:50:02  10s      
+6 D KNOCK-STAGE-2   203.0.113.1    2026-12-30 03:50:04  11s      
+7 D KNOCK-UNLOCKED  203.0.113.1    2026-12-30 03:50:06  14m58s
+
+=== 21_log_knock_unlock [edge-fw] ===
+$ /log/print where topics~"firewall" and message~"KNOCK-UNLOCK"
+2026-12-30 03:48:49 firewall,info KNOCK-UNLOCK:  input: in:ether2 out:(unknown 0), connection-state:new src-mac 52:54:00:28:01:02, proto TCP (SYN), 203.0.113.1:40157->203.0.113.2:9303, len 60
+ 2026-12-30 03:50:05 firewall,info KNOCK-UNLOCK:  input: in:ether2 out:(unknown 0), connection-state:new src-mac 52:54:00:28:01:02, proto TCP (SYN), 203.0.113.1:41989->203.0.113.2:9303, len 60
+
+=== 22_ssh_after_knock [wan-host] ===
+$ /tool/fetch url="http://203.0.113.2:22" src-address=203.0.113.1 duration=2s
+status: failed
+  downloaded: 0KiB  
+
+failure: ERROR parsing http: error in line (/tool/fetch; line 1)
+
+=== 23_final_filter_stats [edge-fw] ===
+$ /ip/firewall/filter/print stats
+Columns: CHAIN, ACTION, BYTES, PACKETS
+# CHAIN  ACTION                    BYTES  PACKETS
+;;; Lab-Mgmt-Safe
+0 input  accept                   26 988      288
+;;; Allow-Established-Related
+1 input  accept                    2 319       31
+;;; Drop-Invalid
+2 input  drop                          0        0
+;;; Allow-LAN-Admin
+3 input  accept                        0        0
+;;; Drop-SSH-Blacklist
+4 input  drop                          0        0
+;;; Port-Knock-Stage-1
+5 input  add-src-to-address-list      60        1
+;;; Port-Knock-Stage-2
+6 input  add-src-to-address-list      60        1
+;;; Port-Knock-Unlock-SSH
+7 input  add-src-to-address-list      60        1
+;;; Allow-Knocked-SSH
+8 input  accept                       60        1
+;;; Drop-All-Other-WAN
+9 input  drop                        420        7
+
+=== 24_attacker_knock_blocked [edge-fw] ===
+$ /ip/firewall/address-list/print where address=198.51.100.10
+Flags: D - DYNAMIC
+Columns: LIST, ADDRESS, CREATION-TIME, TIMEOUT
+#   LIST           ADDRESS        CREATION-TIME        TIMEOUT  
+1 D SSH-STAGE-1    198.51.100.10  2026-12-30 03:49:50  41s      
+2 D SSH-STAGE-2    198.51.100.10  2026-12-30 03:49:52  42s      
+3 D SSH-STAGE-3    198.51.100.10  2026-12-30 03:49:53  44s      
+4 D SSH-BLACKLIST  198.51.100.10  2026-12-30 03:49:54  23h59m45s
+
+=== 25_lan_admin_ping [lan-client] ===
+$ /ping 10.60.10.1 src-address=10.60.10.10 count=2
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 10.60.10.1                                 56  64 1ms410us  
+    1 10.60.10.1                                 56  64 1ms379us  
+    sent=2 received=2 packet-loss=0% min-rtt=1ms379us avg-rtt=1ms394us 
+   max-rtt=1ms410us
+
+=== 26_export_firewall [edge-fw] ===
+$ /ip/firewall/export
+# 2026-12-30 03:50:09 by RouterOS 7.25.3
+# system id = J7/5e3QGlIL
+#
+/ip firewall address-list
+add address=10.60.10.10 comment=Admin-Workstation list=MGMT-LAN
+/ip firewall filter
+add action=accept chain=input comment=Lab-Mgmt-Safe in-interface=ether1
+add action=accept chain=input comment=Allow-Established-Related \
+    connection-state=established,related,untracked
+add action=drop chain=input comment=Drop-Invalid connection-state=invalid
+add action=accept chain=input comment=Allow-LAN-Admin in-interface=ether3 \
+    src-address-list=MGMT-LAN
+add action=drop chain=input comment=Drop-SSH-Blacklist in-interface=ether2 \
+    log=yes log-prefix="SSH-BRUTE-DROP: " src-address-list=SSH-BLACKLIST
+add action=add-src-to-address-list address-list=KNOCK-STAGE-1 \
+    address-list-timeout=15s chain=input comment=Port-Knock-Stage-1 dst-port=\
+    4101 in-interface=ether2 protocol=tcp
+add action=add-src-to-address-list address-list=KNOCK-STAGE-2 \
+    address-list-timeout=15s chain=input comment=Port-Knock-Stage-2 dst-port=\
+    7202 in-interface=ether2 protocol=tcp src-address-list=KNOCK-STAGE-1
+add action=add-src-to-address-list address-list=KNOCK-UNLOCKED \
+    address-list-timeout=15m chain=input comment=Port-Knock-Unlock-SSH \
+    dst-port=9303 in-interface=ether2 log=yes log-prefix="KNOCK-UNLOCK: " \
+    protocol=tcp src-address-list=KNOCK-STAGE-2
+add action=accept chain=input comment=Allow-Knocked-SSH dst-port=22 \
+    in-interface=ether2 protocol=tcp src-address-list=KNOCK-UNLOCKED
+add action=drop chain=input comment=Drop-All-Other-WAN in-interface=ether2 \
+    log=yes log-prefix="WAN-INPUT-DROP: "
+/ip firewall nat
+add action=masquerade chain=srcnat comment=LAN-to-WAN-NAT out-interface=\
+    ether2
