@@ -1,0 +1,738 @@
+=== 01_edge_ip_addresses [edge-fw] ===
+$ /ip/address/print
+Flags: D - DYNAMIC
+Columns: ADDRESS, NETWORK, INTERFACE, VRF
+#   ADDRESS         NETWORK      INTERFACE  VRF 
+0 D 10.0.2.15/24    10.0.2.0     ether1     main
+;;; WAN-Uplink
+1   203.0.113.2/30  203.0.113.0  ether2     main
+;;; LAN-Gateway
+2   10.60.10.1/24   10.60.10.0   ether3     main
+
+=== 02_edge_filter_baseline [edge-fw] ===
+$ /ip/firewall/filter/print without-paging
+0  ;;; Accept-Established-Related-Untracked
+    chain=input action=accept connection-state=established,related,untracked
+ 
+ 1  ;;; Drop-Invalid-Input
+    chain=input action=drop connection-state=invalid
+ 
+ 2  ;;; Accept-LAN-Input
+    chain=input action=accept in-interface-list=LAN
+ 
+ 3  ;;; Accept-Lab-Mgmt
+    chain=input action=accept in-interface=ether1
+ 
+ 4  ;;; Public-Web-Service
+    chain=input action=accept protocol=tcp in-interface-list=WAN dst-port=80
+ 
+ 5  ;;; Allow-WAN-ICMP-Baseline
+    chain=input action=accept protocol=icmp in-interface-list=WAN
+ 
+ 6  ;;; Drop-Other-WAN-Input
+    chain=input action=drop in-interface-list=WAN
+ 
+ 7  ;;; Accept-Fwd-Est-Rel-Untracked
+    chain=forward action=accept connection-state=established,related,untracked
+ 
+ 8  ;;; Drop-Invalid-Forward
+    chain=forward action=drop connection-state=invalid
+ 
+ 9  ;;; Accept-LAN-Forward
+    chain=forward action=accept in-interface-list=LAN
+ 
+10  ;;; Drop-Other-WAN-Forward
+    chain=forward action=drop in-interface-list=WAN
+
+=== 03_edge_raw_empty [edge-fw] ===
+$ /ip/firewall/raw/print
+
+
+=== 04_edge_conntrack_baseline [edge-fw] ===
+$ /ip/firewall/connection/print count-only
+2
+
+=== 05_fail_bogon_ping_10_99 [wan-host] ===
+$ /ping 203.0.113.2 src-address=10.99.99.10 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 203.0.113.2                                56  64 8ms753us  
+    1 203.0.113.2                                56  64 2ms652us  
+    2 203.0.113.2                                56  64 1ms778us  
+    sent=3 received=3 packet-loss=0% min-rtt=1ms778us avg-rtt=4ms394us 
+   max-rtt=8ms753us
+
+=== 06_fail_bogon_ping_192_0_2 [wan-host] ===
+$ /ping 203.0.113.2 src-address=192.0.2.55 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 203.0.113.2                                56  64 1ms476us  
+    1 203.0.113.2                                56  64 1ms640us  
+    2 203.0.113.2                                56  64 2ms221us  
+    sent=3 received=3 packet-loss=0% min-rtt=1ms476us avg-rtt=1ms779us 
+   max-rtt=2ms221us
+
+=== 07_fail_icmp_burst [wan-host] ===
+$ /ping 203.0.113.2 src-address=198.51.100.77 interval=20ms count=50
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 203.0.113.2                                56  64 2ms23us   
+    1 203.0.113.2                                56  64 1ms399us  
+    2 203.0.113.2                                56  64 869us     
+    3 203.0.113.2                                56  64 817us     
+    4 203.0.113.2                                56  64 1ms37us   
+    5 203.0.113.2                                56  64 703us     
+    6 203.0.113.2                                56  64 787us     
+    7 203.0.113.2                                56  64 721us     
+    8 203.0.113.2                                56  64 891us     
+    9 203.0.113.2                                56  64 923us     
+   10 203.0.113.2                                56  64 2ms350us  
+   11 203.0.113.2                                56  64 1ms60us   
+   12 203.0.113.2                                56  64 1ms75us   
+   13 203.0.113.2                                56  64 1ms374us  
+   14 203.0.113.2                                56  64 1ms58us   
+   15 203.0.113.2                                56  64 740us     
+   16 203.0.113.2                                56  64 1ms860us  
+   17 203.0.113.2                                56  64 960us     
+   18 203.0.113.2                                56  64 726us     
+   19 203.0.113.2                                56  64 833us     
+    sent=20 received=20 packet-loss=0% min-rtt=703us avg-rtt=1ms110us 
+   max-rtt=2ms350us 
+  SEQ HOST                                     SIZE TTL TIME       STATUS      
+   20 203.0.113.2                                56  64 634us     
+   21 203.0.113.2                                56  64 1ms463us  
+   22 203.0.113.2                                56  64 904us     
+   23 203.0.113.2                                56  64 1ms11us   
+   24 203.0.113.2                                56  64 1ms798us  
+   25 203.0.113.2                                56  64 904us     
+   26 203.0.113.2                                56  64 823us     
+   27 203.0.113.2                                56  64 703us     
+   28 203.0.113.2                                56  64 3ms891us  
+   29 203.0.113.2                                56  64 971us     
+   30 203.0.113.2                                56  64 1ms100us  
+   31 203.0.113.2                                56  64 800us     
+   32 203.0.113.2                                56  64 765us     
+   33 203.0.113.2                                56  64 1ms158us  
+   34 203.0.113.2                                56  64 973us     
+   35 203.0.113.2                                56  64 1ms341us  
+   36 203.0.113.2                                56  64 887us     
+   37 203.0.113.2                                56  64 953us     
+   38 203.0.113.2                                56  64 803us     
+   39 203.0.113.2                                56  64 823us     
+    sent=40 received=40 packet-loss=0% min-rtt=634us avg-rtt=1ms122us 
+   max-rtt=3ms891us 
+  SEQ HOST                                     SIZE TTL TIME       STATUS      
+   40 203.0.113.2                                56  64 863us     
+   41 203.0.113.2                                56  64 829us     
+   42 203.0.113.2                                56  64 799us     
+   43 203.0.113.2                                56  64 835us     
+   44 203.0.113.2                                56  64 805us     
+   45 203.0.113.2                                56  64 749us     
+   46 203.0.113.2                                56  64 836us     
+   47 203.0.113.2                                56  64 766us     
+   48 203.0.113.2                                56  64 906us     
+   49 203.0.113.2                                56  64 992us     
+    sent=50 received=50 packet-loss=0% min-rtt=634us avg-rtt=1ms65us 
+   max-rtt=3ms891us
+
+=== 08_fail_tcp_burst [wan-host] ===
+$ :for i from=1 to=15 do={ :do { /tool/fetch url="http://203.0.113.2/" src-address=198.51.100.77 keep-result=no duration=1s } on-error={} }
+status: connecting
+
+  status: requesting
+
+  status: requesting
+
+  status: requesting
+
+  status: requesting
+
+  status: requesting
+
+  status: requesting
+
+  status: requesting
+
+  status: requesting
+
+  status: requesting
+
+  status: requesting
+
+  status: requesting
+
+  status: requesting
+
+  status: requesting
+
+  status: requesting
+
+=== 09_fail_conntrack_after_flood [edge-fw] ===
+$ /ip/firewall/connection/print count-only
+13
+
+=== 10_fail_conntrack_sample [edge-fw] ===
+$ /ip/firewall/connection/print without-paging
+Flags: S - SEEN-REPLY; A - ASSURED; C - CONFIRMED
+Columns: PROTOCOL, SRC-ADDRESS, SRC-PORT, DST-ADDRESS, DST-PORT, TCP-STATE
+ #     PRO  SRC-ADDRESS    SRC-PORT  DST-ADDRESS      DST-PORT  TCP-STATE  
+ 0 SAC tcp  10.0.2.15            22  10.0.2.2            37426  established
+ 1   C udp  10.60.10.10        5678  255.255.255.255      5678             
+ 2 SAC tcp  198.51.100.77     39727  203.0.113.2            80  time-wait  
+ 3 SAC tcp  198.51.100.77     46009  203.0.113.2            80  time-wait  
+ 4 SAC tcp  198.51.100.77     58049  203.0.113.2            80  time-wait  
+ 5 SAC tcp  198.51.100.77     54885  203.0.113.2            80  time-wait  
+ 6 SAC tcp  198.51.100.77     59681  203.0.113.2            80  time-wait  
+ 7 SAC tcp  198.51.100.77     55135  203.0.113.2            80  time-wait  
+ 8 SAC tcp  198.51.100.77     53907  203.0.113.2            80  time-wait  
+ 9 SAC tcp  198.51.100.77     34385  203.0.113.2            80  time-wait  
+10 SAC tcp  198.51.100.77     43949  203.0.113.2            80  time-wait  
+11 SAC tcp  198.51.100.77     55531  203.0.113.2            80  time-wait  
+12 SAC tcp  198.51.100.77     51745  203.0.113.2            80  established
+
+=== 11_fail_filter_stats [edge-fw] ===
+$ /ip/firewall/filter/print stats without-paging
+Columns: CHAIN, ACTION, BYTES, PACKETS
+ # CHAIN    ACTION   BYTES  PACKETS
+;;; Accept-Established-Related-Untracked
+ 0 input    accept  21 654      269
+;;; Drop-Invalid-Input
+ 1 input    drop         0        0
+;;; Accept-LAN-Input
+ 2 input    accept     181        1
+;;; Accept-Lab-Mgmt
+ 3 input    accept       0        0
+;;; Public-Web-Service
+ 4 input    accept     900       15
+;;; Allow-WAN-ICMP-Baseline
+ 5 input    accept     168        3
+;;; Drop-Other-WAN-Input
+ 6 input    drop       179        1
+;;; Accept-Fwd-Est-Rel-Untracked
+ 7 forward  accept       0        0
+;;; Drop-Invalid-Forward
+ 8 forward  drop         0        0
+;;; Accept-LAN-Forward
+ 9 forward  accept       0        0
+;;; Drop-Other-WAN-Forward
+10 forward  drop         0        0
+
+=== 12_bogon_list_print [edge-fw] ===
+$ /ip/firewall/address-list/print without-paging
+Columns: LIST, ADDRESS, CREATION-TIME
+ # LIST    ADDRESS         CREATION-TIME      
+;;; RFC1122-This-Network
+ 0 BOGONS  0.0.0.0/8       2026-12-30 05:58:04
+;;; RFC1918-Private-A
+ 1 BOGONS  10.0.0.0/8      2026-12-30 05:58:04
+;;; RFC6598-CGNAT
+ 2 BOGONS  100.64.0.0/10   2026-12-30 05:58:04
+;;; RFC1122-Loopback
+ 3 BOGONS  127.0.0.0/8     2026-12-30 05:58:04
+;;; RFC3927-Link-Local
+ 4 BOGONS  169.254.0.0/16  2026-12-30 05:58:04
+;;; RFC1918-Private-B
+ 5 BOGONS  172.16.0.0/12   2026-12-30 05:58:04
+;;; RFC5737-TEST-NET-1
+ 6 BOGONS  192.0.2.0/24    2026-12-30 05:58:04
+;;; RFC1918-Private-C
+ 7 BOGONS  192.168.0.0/16  2026-12-30 05:58:04
+;;; RFC2544-Benchmark
+ 8 BOGONS  198.18.0.0/15   2026-12-30 05:58:05
+;;; RFC5771-Multicast
+ 9 BOGONS  224.0.0.0/4     2026-12-30 05:58:05
+;;; RFC1112-Reserved
+10 BOGONS  240.0.0.0/4     2026-12-30 05:58:05
+
+=== 13_raw_rules_print [edge-fw] ===
+$ /ip/firewall/raw/print without-paging
+0  ;;; RAW-DROP-DDOS-LIST
+   chain=prerouting action=drop in-interface-list=WAN
+   src-address-list=DDOS-ATTACKERS
+ 
+1  ;;; RAW-DROP-WAN-BOGONS
+   chain=prerouting action=drop in-interface-list=WAN src-address-list=BOGONS
+ 
+2  ;;; RAW-DROP-BAD-TCP-SYN-FIN
+   chain=prerouting action=drop tcp-flags=fin,syn in-interface-list=WAN
+   protocol=tcp
+ 
+3  ;;; RAW-DROP-BAD-TCP-SYN-RST
+   chain=prerouting action=drop tcp-flags=syn,rst in-interface-list=WAN
+   protocol=tcp
+ 
+4  ;;; RAW-DROP-TCP-NULL-SCAN
+   chain=prerouting action=drop tcp-flags=!fin,!syn,!rst,!ack
+   in-interface-list=WAN protocol=tcp
+ 
+5  ;;; RAW-ALLOW-SAFE-ICMP
+   chain=prerouting action=accept in-interface-list=WAN
+   dst-limit=5,10,src-address/10s protocol=icmp
+ 
+6  ;;; RAW-DROP-ICMP-FLOOD
+   chain=prerouting action=drop in-interface-list=WAN protocol=icmp
+
+=== 14_raw_with_notrack [edge-fw] ===
+$ /ip/firewall/raw/print without-paging
+0  ;;; RAW-DROP-DDOS-LIST
+   chain=prerouting action=drop in-interface-list=WAN
+   src-address-list=DDOS-ATTACKERS
+ 
+1  ;;; RAW-DROP-WAN-BOGONS
+   chain=prerouting action=drop in-interface-list=WAN src-address-list=BOGONS
+ 
+2  ;;; RAW-DROP-BAD-TCP-SYN-FIN
+   chain=prerouting action=drop tcp-flags=fin,syn in-interface-list=WAN
+   protocol=tcp
+ 
+3  ;;; RAW-DROP-BAD-TCP-SYN-RST
+   chain=prerouting action=drop tcp-flags=syn,rst in-interface-list=WAN
+   protocol=tcp
+ 
+4  ;;; RAW-DROP-TCP-NULL-SCAN
+   chain=prerouting action=drop tcp-flags=!fin,!syn,!rst,!ack
+   in-interface-list=WAN protocol=tcp
+ 
+5  ;;; RAW-ALLOW-SAFE-ICMP
+   chain=prerouting action=accept in-interface-list=WAN
+   dst-limit=5,10,src-address/10s protocol=icmp
+ 
+6  ;;; RAW-DROP-ICMP-FLOOD
+   chain=prerouting action=drop in-interface-list=WAN protocol=icmp
+ 
+7  ;;; RAW-NOTRACK-TRUSTED-DNS-OUT
+   chain=prerouting action=notrack dst-port=53 protocol=udp
+   src-address=10.60.10.10 dst-address=203.0.113.1
+ 
+8  ;;; RAW-NOTRACK-TRUSTED-DNS-IN
+   chain=prerouting action=notrack src-port=53 protocol=udp
+   src-address=203.0.113.1 dst-address=10.60.10.10
+
+=== 15_ip_settings_before [edge-fw] ===
+$ /ip/settings/print
+ip-forward: yes          
+                             send-redirects: yes          
+                        accept-source-route: no           
+                           accept-redirects: no           
+                           secure-redirects: yes          
+                                  rp-filter: no           
+                 ipv4-multipath-hash-policy: l3           
+                             tcp-syncookies: no           
+                             tcp-timestamps: random-offset
+                       max-neighbor-entries: 8192         
+                                arp-timeout: 30s          
+                            icmp-rate-limit: 10           
+                             icmp-rate-mask: 0x1818       
+  icmp-errors-use-inbound-interface-address: no           
+                  ipv4-high-fragment-thresh: 2048.0KiB    
+                         ipv4-fragment-time: 3            
+                            allow-fast-path: yes          
+                      ipv4-fast-path-active: no           
+                     ipv4-fast-path-packets: 0            
+                       ipv4-fast-path-bytes: 0            
+                      ipv4-fasttrack-active: no           
+                     ipv4-fasttrack-packets: 0            
+                       ipv4-fasttrack-bytes: 0
+
+=== 16_enable_syncookies [edge-fw] ===
+$ /ip/settings/set tcp-syncookies=yes; /ip/settings/print
+ip-forward: yes          
+                             send-redirects: yes          
+                        accept-source-route: no           
+                           accept-redirects: no           
+                           secure-redirects: yes          
+                                  rp-filter: no           
+                 ipv4-multipath-hash-policy: l3           
+                             tcp-syncookies: yes          
+                             tcp-timestamps: random-offset
+                       max-neighbor-entries: 8192         
+                                arp-timeout: 30s          
+                            icmp-rate-limit: 10           
+                             icmp-rate-mask: 0x1818       
+  icmp-errors-use-inbound-interface-address: no           
+                  ipv4-high-fragment-thresh: 2048.0KiB    
+                         ipv4-fragment-time: 3            
+                            allow-fast-path: yes          
+                      ipv4-fast-path-active: no           
+                     ipv4-fast-path-packets: 0            
+                       ipv4-fast-path-bytes: 0            
+                      ipv4-fasttrack-active: no           
+                     ipv4-fasttrack-packets: 0            
+                       ipv4-fasttrack-bytes: 0
+
+=== 17_filter_hardened [edge-fw] ===
+$ /ip/firewall/filter/print without-paging
+0  ;;; Accept-Established-Related-Untracked
+    chain=input action=accept connection-state=established,related,untracked
+ 
+ 1  ;;; Drop-Invalid-Input
+    chain=input action=drop connection-state=invalid
+ 
+ 2  ;;; Accept-LAN-Input
+    chain=input action=accept in-interface-list=LAN
+ 
+ 3  ;;; Accept-Lab-Mgmt
+    chain=input action=accept in-interface=ether1
+ 
+ 4  ;;; Jump-WAN-SYN-To-SYN-FLOOD
+    chain=input action=jump jump-target=SYN-FLOOD tcp-flags=syn
+    connection-state=new protocol=tcp in-interface-list=WAN
+ 
+ 5  ;;; Detect-TCP-Conn-Limit
+    chain=input action=add-src-to-address-list connection-limit=8,32
+    protocol=tcp address-list=DDOS-ATTACKERS address-list-timeout=10m
+    in-interface-list=WAN dst-port=80
+ 
+ 6  ;;; Tarpit-TCP-Abusers
+    chain=input action=tarpit protocol=tcp src-address-list=DDOS-ATTACKERS
+    in-interface-list=WAN dst-port=80
+ 
+ 7  ;;; Public-Web-Service
+    chain=input action=accept protocol=tcp in-interface-list=WAN dst-port=80
+ 
+ 8  ;;; Allow-WAN-ICMP-Baseline
+    chain=input action=accept protocol=icmp in-interface-list=WAN
+ 
+ 9  ;;; Drop-Other-WAN-Input
+    chain=input action=drop in-interface-list=WAN
+ 
+10  ;;; Accept-Fwd-Est-Rel-Untracked
+    chain=forward action=accept connection-state=established,related,untracked
+ 
+11  ;;; Drop-Invalid-Forward
+    chain=forward action=drop connection-state=invalid
+ 
+12  ;;; Accept-LAN-Forward
+    chain=forward action=accept in-interface-list=LAN
+ 
+13  ;;; Drop-Other-WAN-Forward
+    chain=forward action=drop in-interface-list=WAN
+ 
+14  ;;; Allow-Normal-SYN-Rate
+    chain=SYN-FLOOD action=return tcp-flags=syn protocol=tcp
+    dst-limit=5,10,src-address/10s
+ 
+15  ;;; Flag-SYN-Flood-Source
+    chain=SYN-FLOOD action=add-src-to-address-list address-list=DDOS-ATTACKERS
+    address-list-timeout=10m
+ 
+16  ;;; Tarpit-SYN-Flood
+    chain=SYN-FLOOD action=tarpit protocol=tcp
+
+=== 18_verify_bogon_dropped_10_99 [wan-host] ===
+$ /ping 203.0.113.2 src-address=10.99.99.10 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 203.0.113.2                                                  timeout     
+    1 203.0.113.2                                                  timeout     
+    2 203.0.113.2                                                  timeout     
+    sent=3 received=0 packet-loss=100%
+
+=== 19_verify_bogon_dropped_192_0_2 [wan-host] ===
+$ /ping 203.0.113.2 src-address=192.0.2.55 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 203.0.113.2                                                  timeout     
+    1 203.0.113.2                                                  timeout     
+    2 203.0.113.2                                                  timeout     
+    sent=3 received=0 packet-loss=100%
+
+=== 20_verify_bogon_dropped_cgnat [wan-host] ===
+$ /ping 203.0.113.2 src-address=100.64.5.5 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 203.0.113.2                                                  timeout     
+    1 203.0.113.2                                                  timeout     
+    2 203.0.113.2                                                  timeout     
+    sent=3 received=0 packet-loss=100%
+
+=== 21_verify_legit_ping_ok [wan-host] ===
+$ /ping 203.0.113.2 src-address=203.0.113.1 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 203.0.113.2                                56  64 2ms849us  
+    1 203.0.113.2                                56  64 2ms41us   
+    2 203.0.113.2                                56  64 1ms615us  
+    sent=3 received=3 packet-loss=0% min-rtt=1ms615us avg-rtt=2ms168us 
+   max-rtt=2ms849us
+
+=== 22_verify_icmp_flood_clamped [wan-host] ===
+$ /ping 203.0.113.2 src-address=198.51.100.77 interval=20ms count=50
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 203.0.113.2                                56  64 1ms479us  
+    1 203.0.113.2                                56  64 1ms238us  
+    2 203.0.113.2                                56  64 1ms37us   
+    3 203.0.113.2                                56  64 1ms189us  
+    4 203.0.113.2                                56  64 1ms194us  
+    5 203.0.113.2                                56  64 1ms623us  
+    6 203.0.113.2                                56  64 1ms632us  
+    7 203.0.113.2                                56  64 5ms512us  
+    8 203.0.113.2                                56  64 1ms368us  
+    9 203.0.113.2                                56  64 980us     
+   10 203.0.113.2                                56  64 1ms94us   
+   11 203.0.113.2                                56  64 866us     
+   12 203.0.113.2                                                  timeout     
+   13 203.0.113.2                                                  timeout     
+   14 203.0.113.2                                                  timeout     
+   15 203.0.113.2                                                  timeout     
+   16 203.0.113.2                                                  timeout     
+   17 203.0.113.2                                                  timeout     
+   18 203.0.113.2                                                  timeout     
+   19 203.0.113.2                                56  64 1ms196us  
+    sent=20 received=13 packet-loss=35% min-rtt=866us avg-rtt=1ms569us 
+   max-rtt=5ms512us 
+  SEQ HOST                                     SIZE TTL TIME       STATUS      
+   20 203.0.113.2                                                  timeout     
+   21 203.0.113.2                                                  timeout     
+   22 203.0.113.2                                                  timeout     
+   23 203.0.113.2                                                  timeout     
+   24 203.0.113.2                                                  timeout     
+   25 203.0.113.2                                                  timeout     
+   26 203.0.113.2                                                  timeout     
+   27 203.0.113.2                                56  64 1ms577us  
+   28 203.0.113.2                                                  timeout     
+   29 203.0.113.2                                                  timeout     
+   30 203.0.113.2                                                  timeout     
+   31 203.0.113.2                                                  timeout     
+   32 203.0.113.2                                                  timeout     
+   33 203.0.113.2                                                  timeout     
+   34 203.0.113.2                                56  64 1ms403us  
+   35 203.0.113.2                                                  timeout     
+   36 203.0.113.2                                                  timeout     
+   37 203.0.113.2                                                  timeout     
+   38 203.0.113.2                                                  timeout     
+   39 203.0.113.2                                                  timeout     
+    sent=40 received=15 packet-loss=62% min-rtt=866us avg-rtt=1ms559us 
+   max-rtt=5ms512us 
+  SEQ HOST                                     SIZE TTL TIME       STATUS      
+   40 203.0.113.2                                                  timeout     
+   41 203.0.113.2                                                  timeout     
+   42 203.0.113.2                                56  64 1ms399us  
+   43 203.0.113.2                                                  timeout     
+   44 203.0.113.2                                                  timeout     
+   45 203.0.113.2                                                  timeout     
+   46 203.0.113.2                                                  timeout     
+   47 203.0.113.2                                                  timeout     
+   48 203.0.113.2                                                  timeout     
+   49 203.0.113.2                                                  timeout     
+    sent=50 received=16 packet-loss=68% min-rtt=866us avg-rtt=1ms549us 
+   max-rtt=5ms512us
+
+=== 23_verify_syn_burst_caught [wan-host] ===
+$ :for i from=1 to=18 do={ :do { /tool/fetch url="http://203.0.113.2/" src-address=198.51.100.77 keep-result=no duration=1s } on-error={} }
+status: connecting
+
+  status: requesting
+
+  status: requesting
+
+  status: requesting
+
+  status: requesting
+
+  status: requesting
+
+  status: requesting
+
+  status: requesting
+
+  status: connecting
+
+  status: connecting
+
+  status: connecting
+
+  status: connecting
+
+  status: connecting
+
+  status: connecting
+
+  status: connecting
+
+  status: connecting
+
+  status: connecting
+
+  status: connecting
+
+=== 24_verify_ddos_list [edge-fw] ===
+$ /ip/firewall/address-list/print without-paging
+Flags: D - DYNAMIC
+Columns: LIST, ADDRESS, CREATION-TIME, TIMEOUT
+ #   LIST            ADDRESS         CREATION-TIME        TIMEOUT
+;;; RFC1122-This-Network
+ 0   BOGONS          0.0.0.0/8       2026-12-30 05:58:04         
+;;; RFC1918-Private-A
+ 1   BOGONS          10.0.0.0/8      2026-12-30 05:58:04         
+;;; RFC6598-CGNAT
+ 2   BOGONS          100.64.0.0/10   2026-12-30 05:58:04         
+;;; RFC1122-Loopback
+ 3   BOGONS          127.0.0.0/8     2026-12-30 05:58:04         
+;;; RFC3927-Link-Local
+ 4   BOGONS          169.254.0.0/16  2026-12-30 05:58:04         
+;;; RFC1918-Private-B
+ 5   BOGONS          172.16.0.0/12   2026-12-30 05:58:04         
+;;; RFC5737-TEST-NET-1
+ 6   BOGONS          192.0.2.0/24    2026-12-30 05:58:04         
+;;; RFC1918-Private-C
+ 7   BOGONS          192.168.0.0/16  2026-12-30 05:58:04         
+;;; RFC2544-Benchmark
+ 8   BOGONS          198.18.0.0/15   2026-12-30 05:58:05         
+;;; RFC5771-Multicast
+ 9   BOGONS          224.0.0.0/4     2026-12-30 05:58:05         
+;;; RFC1112-Reserved
+10   BOGONS          240.0.0.0/4     2026-12-30 05:58:05         
+11 D DDOS-ATTACKERS  198.51.100.77   2026-12-30 05:58:31  9m49s
+
+=== 25_verify_attacker_blocked_now [wan-host] ===
+$ /ping 203.0.113.2 src-address=198.51.100.77 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 203.0.113.2                                                  timeout     
+    1 203.0.113.2                                                  timeout     
+    2 203.0.113.2                                                  timeout     
+    sent=3 received=0 packet-loss=100%
+
+=== 26_verify_legit_still_works [wan-host] ===
+$ /tool/fetch url="http://203.0.113.2/" src-address=203.0.113.1 keep-result=no
+status: requesting
+
+      status: finished
+        code: 200     
+  downloaded: 1KiB    
+       total: 1KiB    
+    duration: 1s
+
+=== 27_verify_lan_still_works [lan-client] ===
+$ /ping 203.0.113.1 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 203.0.113.1                                56  63 10ms563us 
+    1 203.0.113.1                                56  63 4ms500us  
+    2 203.0.113.1                                56  63 2ms668us  
+    sent=3 received=3 packet-loss=0% min-rtt=2ms668us avg-rtt=5ms910us 
+   max-rtt=10ms563us
+
+=== 28_raw_stats [edge-fw] ===
+$ /ip/firewall/raw/print stats without-paging
+Columns: CHAIN, ACTION, BYTES, PACKETS
+# CHAIN       ACTION   BYTES  PACKETS
+;;; RAW-DROP-DDOS-LIST
+0 prerouting  drop     1 123       21
+;;; RAW-DROP-WAN-BOGONS
+1 prerouting  drop       504        9
+;;; RAW-DROP-BAD-TCP-SYN-FIN
+2 prerouting  drop         0        0
+;;; RAW-DROP-BAD-TCP-SYN-RST
+3 prerouting  drop         0        0
+;;; RAW-DROP-TCP-NULL-SCAN
+4 prerouting  drop         0        0
+;;; RAW-ALLOW-SAFE-ICMP
+5 prerouting  accept   1 232       22
+;;; RAW-DROP-ICMP-FLOOD
+6 prerouting  drop     1 904       34
+;;; RAW-NOTRACK-TRUSTED-DNS-OUT
+7 prerouting  notrack      0        0
+;;; RAW-NOTRACK-TRUSTED-DNS-IN
+8 prerouting  notrack      0        0
+
+=== 29_filter_stats [edge-fw] ===
+$ /ip/firewall/filter/print stats without-paging
+Columns: CHAIN, ACTION, BYTES, PACKETS
+ # CHAIN      ACTION                   BYTES  PACKETS
+;;; Accept-Established-Related-Untracked
+ 0 input      accept                   6 618       91
+;;; Drop-Invalid-Input
+ 1 input      drop                         0        0
+;;; Accept-LAN-Input
+ 2 input      accept                     181        1
+;;; Accept-Lab-Mgmt
+ 3 input      accept                       0        0
+;;; Jump-WAN-SYN-To-SYN-FLOOD
+ 4 input      jump                       600       10
+;;; Detect-TCP-Conn-Limit
+ 5 input      add-src-to-address-list     60        1
+;;; Tarpit-TCP-Abusers
+ 6 input      tarpit                      60        1
+;;; Public-Web-Service
+ 7 input      accept                     540        9
+;;; Allow-WAN-ICMP-Baseline
+ 8 input      accept                     112        2
+;;; Drop-Other-WAN-Input
+ 9 input      drop                       179        1
+;;; Accept-Fwd-Est-Rel-Untracked
+10 forward    accept                     280        5
+;;; Drop-Invalid-Forward
+11 forward    drop                         0        0
+;;; Accept-LAN-Forward
+12 forward    accept                      56        1
+;;; Drop-Other-WAN-Forward
+13 forward    drop                         0        0
+;;; Allow-Normal-SYN-Rate
+14 SYN-FLOOD  return                     600       10
+;;; Flag-SYN-Flood-Source
+15 SYN-FLOOD  add-src-to-address-list      0        0
+;;; Tarpit-SYN-Flood
+16 SYN-FLOOD  tarpit                       0        0
+
+=== 30_conntrack_after [edge-fw] ===
+$ /ip/firewall/connection/print count-only
+4
+
+=== 31_torch_test [edge-fw] ===
+$ /tool/torch interface=ether2 ip-protocol=any src-address=0.0.0.0/0 duration=3
+
+
+=== 32_export_compact [edge-fw] ===
+$ /ip/firewall/raw/export; /ip/firewall/filter/export
+# 2026-12-30 05:58:49 by RouterOS 7.25.3
+# system id = MRlN1focgcL
+#
+/ip firewall raw
+add action=drop chain=prerouting comment=RAW-DROP-DDOS-LIST \
+    in-interface-list=WAN src-address-list=DDOS-ATTACKERS
+add action=drop chain=prerouting comment=RAW-DROP-WAN-BOGONS \
+    in-interface-list=WAN src-address-list=BOGONS
+add action=drop chain=prerouting comment=RAW-DROP-BAD-TCP-SYN-FIN \
+    in-interface-list=WAN protocol=tcp tcp-flags=fin,syn
+add action=drop chain=prerouting comment=RAW-DROP-BAD-TCP-SYN-RST \
+    in-interface-list=WAN protocol=tcp tcp-flags=syn,rst
+add action=drop chain=prerouting comment=RAW-DROP-TCP-NULL-SCAN \
+    in-interface-list=WAN protocol=tcp tcp-flags=!fin,!syn,!rst,!ack
+add action=accept chain=prerouting comment=RAW-ALLOW-SAFE-ICMP dst-limit=\
+    5,10,src-address/10s in-interface-list=WAN protocol=icmp
+add action=drop chain=prerouting comment=RAW-DROP-ICMP-FLOOD \
+    in-interface-list=WAN protocol=icmp
+add action=notrack chain=prerouting comment=RAW-NOTRACK-TRUSTED-DNS-OUT \
+    dst-address=203.0.113.1 dst-port=53 protocol=udp src-address=10.60.10.10
+add action=notrack chain=prerouting comment=RAW-NOTRACK-TRUSTED-DNS-IN \
+    dst-address=10.60.10.10 protocol=udp src-address=203.0.113.1 src-port=53
+# 2026-12-30 05:58:49 by RouterOS 7.25.3
+# system id = MRlN1focgcL
+#
+/ip firewall filter
+add action=accept chain=input comment=Accept-Established-Related-Untracked \
+    connection-state=established,related,untracked
+add action=drop chain=input comment=Drop-Invalid-Input connection-state=\
+    invalid
+add action=accept chain=input comment=Accept-LAN-Input in-interface-list=LAN
+add action=accept chain=input comment=Accept-Lab-Mgmt in-interface=ether1
+add action=jump chain=input comment=Jump-WAN-SYN-To-SYN-FLOOD \
+    connection-state=new in-interface-list=WAN jump-target=SYN-FLOOD \
+    protocol=tcp tcp-flags=syn
+add action=add-src-to-address-list address-list=DDOS-ATTACKERS \
+    address-list-timeout=10m chain=input comment=Detect-TCP-Conn-Limit \
+    connection-limit=8,32 dst-port=80 in-interface-list=WAN protocol=tcp
+add action=tarpit chain=input comment=Tarpit-TCP-Abusers dst-port=80 \
+    in-interface-list=WAN protocol=tcp src-address-list=DDOS-ATTACKERS
+add action=accept chain=input comment=Public-Web-Service dst-port=80 \
+    in-interface-list=WAN protocol=tcp
+add action=accept chain=input comment=Allow-WAN-ICMP-Baseline \
+    in-interface-list=WAN protocol=icmp
+add action=drop chain=input comment=Drop-Other-WAN-Input in-interface-list=\
+    WAN
+add action=accept chain=forward comment=Accept-Fwd-Est-Rel-Untracked \
+    connection-state=established,related,untracked
+add action=drop chain=forward comment=Drop-Invalid-Forward connection-state=\
+    invalid
+add action=accept chain=forward comment=Accept-LAN-Forward in-interface-list=\
+    LAN
+add action=drop chain=forward comment=Drop-Other-WAN-Forward \
+    in-interface-list=WAN
+add action=return chain=SYN-FLOOD comment=Allow-Normal-SYN-Rate dst-limit=\
+    5,10,src-address/10s protocol=tcp tcp-flags=syn
+add action=add-src-to-address-list address-list=DDOS-ATTACKERS \
+    address-list-timeout=10m chain=SYN-FLOOD comment=Flag-SYN-Flood-Source
+add action=tarpit chain=SYN-FLOOD comment=Tarpit-SYN-Flood protocol=tcp

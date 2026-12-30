@@ -5,7 +5,7 @@
 
 Official hands-on lab repository for **MikroTik CHR & RouterOS: From Basics to Advanced Networking** by **Emmanuel Corels** (**Emmanuel Corels Academy**, www.emmanuelcorels.com).
 
-> **Copy-Paste Command Reference:** Start here → **[COMMANDS_AND_EXPLANATIONS.md](COMMANDS_AND_EXPLANATIONS.md)** (and printable **[COMMANDS_AND_EXPLANATIONS.pdf](COMMANDS_AND_EXPLANATIONS.pdf)**) — verified RouterOS v7 commands and concise line-by-line *how-and-why* explanations for **Lessons 1–28**.
+> **Copy-Paste Command Reference:** Start here → **[COMMANDS_AND_EXPLANATIONS.md](COMMANDS_AND_EXPLANATIONS.md)** (and printable **[COMMANDS_AND_EXPLANATIONS.pdf](COMMANDS_AND_EXPLANATIONS.pdf)**) — verified RouterOS v7 commands and concise line-by-line *how-and-why* explanations for **Lessons 1–29**.
 
 ## Course Structure
 
@@ -38,5 +38,8 @@ Official hands-on lab repository for **MikroTik CHR & RouterOS: From Basics to A
 
 - **Stage 6 — Stateful Firewall, Threat Defense & Device Hardening** (`stage-06-stateful-firewall/`)
   - `lesson-26-packet-flow-conntrack/` — Lesson 26 3-node CHR 7.25.3 lab (`lan-client`, `edge-fw`, `wan-host`): failure-first `input` vs `forward` proof, live conntrack 5-tuple & flags, 4-rule stateful forward policy, FastTrack bypass, and Raw table `notrack` (`edge_fw_lesson26.rsc`, `lablib26.py`, `run_gt26.py`)
+  - `lesson-27-input-forward-address-lists/` — Lesson 27 3-node CHR 7.25.3 lab: production `input` & `forward` chains, interface lists, `MGMT-ADMINS` & `BLOCKED-HOSTS` address lists, and dynamic temporary access
+  - `lesson-28-port-knocking-dynamic-address-lists/` — Lesson 28 3-node CHR 7.25.3 lab: 3-stage SSH brute-force trap (`SSH-BLACKLIST`) and stealth 3-port knocking (`4101 -> 7202 -> 9303`)
+  - `lesson-29-raw-table-bogons-ddos-defense/` — Lesson 29 3-node CHR 7.25.3 lab: `/ip/firewall/raw` pre-conntrack defense, 11-prefix WAN `BOGONS`, `notrack`, kernel SYN cookies, `SYN-FLOOD` jump chain, `connection-limit`, and TCP `tarpit` (`edge_fw_lesson29.rsc`, `lablib29.py`, `run_gt29.py`)
 
 *(Additional lessons and stages are added serially as the course progresses.)*
