@@ -1,0 +1,574 @@
+=== 01_version ===
+[core-rtr] $ /system/resource/print
+uptime: 41s                                       
+                  version: 7.25.3                                    
+               build-time: 2026-12-07 12:09:26                       
+          minimum-version: 7.1                                       
+              free-memory: 45.5MiB                                   
+             total-memory: 256.0MiB                                  
+                      cpu: QEMU                                      
+                cpu-count: 1                                         
+            cpu-frequency: 2399MHz                                   
+                 cpu-load: 31%                                       
+           free-hdd-space: 69.1MiB                                   
+          total-hdd-space: 89.2MiB                                   
+  write-sect-since-reboot: 1816                                      
+         write-sect-total: 1816                                      
+        architecture-name: x86_64                                    
+               board-name: CHR QEMU Standard PC (i440FX + PIIX, 1996)
+                 platform: MikroTik
+
+=== 02_addresses_core ===
+[core-rtr] $ /ip/address/print
+Flags: D - DYNAMIC
+Columns: ADDRESS, NETWORK, INTERFACE, VRF
+#   ADDRESS        NETWORK     INTERFACE   VRF 
+0 D 10.0.2.15/24   10.0.2.0    ether1      main
+;;; LAN
+1   10.31.0.1/24   10.31.0.0   bridge-lan  main
+;;; Transit-A-to-gw-a
+2   10.31.12.1/30  10.31.12.0  ether2      main
+;;; Transit-B-to-gw-b
+3   10.31.13.1/30  10.31.13.0  ether3      main
+
+=== 03_baseline_routes ===
+[core-rtr] $ /ip/route/print
+Flags: D - DYNAMIC; A - ACTIVE; c - CONNECT
+Columns: DST-ADDRESS, GATEWAY, ROUTING-TABLE, DISTANCE
+    DST-ADDRESS    GATEWAY     ROUTING-TABLE  DISTANCE
+DAc 10.0.2.0/24    ether1      main                  0
+DAc 10.31.0.0/24   bridge-lan  main                  0
+DAc 10.31.12.0/30  ether2      main                  0
+DAc 10.31.13.0/30  ether3      main                  0
+
+=== 04_baseline_routes_detail ===
+[core-rtr] $ /ip/route/print detail
+Flags: D - DYNAMIC; A - ACTIVE; c - CONNECT
+DAc dst-address=10.0.2.0/24 routing-table=main gateway=ether1
+    immediate-gw=ether1 distance=0 scope=10 target-scope=5
+    local-address=10.0.2.15%ether1
+ 
+DAc dst-address=10.31.0.0/24 routing-table=main gateway=bridge-lan
+    immediate-gw=bridge-lan distance=0 scope=10 target-scope=5
+    local-address=10.31.0.1%bridge-lan
+ 
+DAc dst-address=10.31.12.0/30 routing-table=main gateway=ether2
+    immediate-gw=ether2 distance=0 scope=10 target-scope=5
+    local-address=10.31.12.1%ether2
+ 
+DAc dst-address=10.31.13.0/30 routing-table=main gateway=ether3
+    immediate-gw=ether3 distance=0 scope=10 target-scope=5
+    local-address=10.31.13.1%ether3
+
+=== 05_failure_ping_no_route ===
+[core-rtr] $ /ping 198.51.100.10 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0                                                              no route ...
+    1                                                              no route ...
+    2                                                              no route ...
+    sent=3 received=0 packet-loss=100%
+
+=== 06_gw_a_routes ===
+[gw-a] $ /ip/route/print
+Flags: D - DYNAMIC; A - ACTIVE; c - CONNECT, s - STATIC
+Columns: DST-ADDRESS, GATEWAY, ROUTING-TABLE, DISTANCE
+#     DST-ADDRESS      GATEWAY     ROUTING-TABLE  DISTANCE
+  DAc 10.0.2.0/24      ether1      main                  0
+0  As 10.31.0.0/24     10.31.12.1  main                  1
+  DAc 10.31.12.0/30    ether2      main                  0
+  DAc 198.51.100.0/24  bridge-svc  main                  0
+
+=== 07_gw_b_routes ===
+[gw-b] $ /ip/route/print
+Flags: D - DYNAMIC; A - ACTIVE; c - CONNECT, s - STATIC
+Columns: DST-ADDRESS, GATEWAY, ROUTING-TABLE, DISTANCE
+#     DST-ADDRESS      GATEWAY     ROUTING-TABLE  DISTANCE
+  DAc 10.0.2.0/24      ether1      main                  0
+0  As 10.31.0.0/24     10.31.13.1  main                  1
+  DAc 10.31.13.0/30    ether2      main                  0
+  DAc 198.51.100.0/24  bridge-svc  main                  0
+
+=== 08_add_static_primary ===
+[core-rtr] $ /ip/route/add dst-address=198.51.100.0/24 gateway=10.31.12.2 comment="Primary via gw-a"
+
+
+=== 09_routes_after_static ===
+[core-rtr] $ /ip/route/print
+Flags: D - DYNAMIC; A - ACTIVE; c - CONNECT, s - STATIC
+Columns: DST-ADDRESS, GATEWAY, ROUTING-TABLE, DISTANCE
+#     DST-ADDRESS      GATEWAY     ROUTING-TABLE  DISTANCE
+  DAc 10.0.2.0/24      ether1      main                  0
+  DAc 10.31.0.0/24     bridge-lan  main                  0
+  DAc 10.31.12.0/30    ether2      main                  0
+  DAc 10.31.13.0/30    ether3      main                  0
+;;; Primary via gw-a
+0  As 198.51.100.0/24  10.31.12.2  main                  1
+
+=== 10_routes_detail_scope ===
+[core-rtr] $ /ip/route/print detail
+Flags: D - DYNAMIC; A - ACTIVE; c - CONNECT, s - STATIC
+   DAc dst-address=10.0.2.0/24 routing-table=main gateway=ether1
+       immediate-gw=ether1 distance=0 scope=10 target-scope=5
+       local-address=10.0.2.15%ether1
+ 
+   DAc dst-address=10.31.0.0/24 routing-table=main gateway=bridge-lan
+       immediate-gw=bridge-lan distance=0 scope=10 target-scope=5
+       local-address=10.31.0.1%bridge-lan
+ 
+   DAc dst-address=10.31.12.0/30 routing-table=main gateway=ether2
+       immediate-gw=ether2 distance=0 scope=10 target-scope=5
+       local-address=10.31.12.1%ether2
+ 
+   DAc dst-address=10.31.13.0/30 routing-table=main gateway=ether3
+       immediate-gw=ether3 distance=0 scope=10 target-scope=5
+       local-address=10.31.13.1%ether3
+ 
+0   As ;;; Primary via gw-a
+       dst-address=198.51.100.0/24 routing-table=main gateway=10.31.12.2
+       immediate-gw=10.31.12.2%ether2 distance=1 scope=30 target-scope=10
+
+=== 11_ping_fixed ===
+[core-rtr] $ /ping 198.51.100.10 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 198.51.100.10                              56  64 7ms752us  
+    1 198.51.100.10                              56  64 3ms323us  
+    2 198.51.100.10                              56  64 1ms401us  
+    sent=3 received=3 packet-loss=0% min-rtt=1ms401us avg-rtt=4ms158us 
+   max-rtt=7ms752us
+
+=== 12_route_check ===
+[core-rtr] $ /ip/route/check 198.51.100.10 once
+status: ok        
+  interface: ether2    
+    nexthop: 10.31.12.2
+
+=== 13_add_backup_distance2 ===
+[core-rtr] $ /ip/route/add dst-address=198.51.100.0/24 gateway=10.31.13.2 distance=2 comment="Backup via gw-b"
+
+
+=== 14_routes_primary_backup ===
+[core-rtr] $ /ip/route/print
+Flags: D - DYNAMIC; A - ACTIVE; c - CONNECT, s - STATIC
+Columns: DST-ADDRESS, GATEWAY, ROUTING-TABLE, DISTANCE
+#     DST-ADDRESS      GATEWAY     ROUTING-TABLE  DISTANCE
+  DAc 10.0.2.0/24      ether1      main                  0
+  DAc 10.31.0.0/24     bridge-lan  main                  0
+  DAc 10.31.12.0/30    ether2      main                  0
+  DAc 10.31.13.0/30    ether3      main                  0
+;;; Primary via gw-a
+0  As 198.51.100.0/24  10.31.12.2  main                  1
+;;; Backup via gw-b
+1   s 198.51.100.0/24  10.31.13.2  main                  2
+
+=== 15_detail_primary_backup ===
+[core-rtr] $ /ip/route/print detail
+Flags: D - DYNAMIC; A - ACTIVE; c - CONNECT, s - STATIC
+   DAc dst-address=10.0.2.0/24 routing-table=main gateway=ether1
+       immediate-gw=ether1 distance=0 scope=10 target-scope=5
+       local-address=10.0.2.15%ether1
+ 
+   DAc dst-address=10.31.0.0/24 routing-table=main gateway=bridge-lan
+       immediate-gw=bridge-lan distance=0 scope=10 target-scope=5
+       local-address=10.31.0.1%bridge-lan
+ 
+   DAc dst-address=10.31.12.0/30 routing-table=main gateway=ether2
+       immediate-gw=ether2 distance=0 scope=10 target-scope=5
+       local-address=10.31.12.1%ether2
+ 
+   DAc dst-address=10.31.13.0/30 routing-table=main gateway=ether3
+       immediate-gw=ether3 distance=0 scope=10 target-scope=5
+       local-address=10.31.13.1%ether3
+ 
+0   As ;;; Primary via gw-a
+       dst-address=198.51.100.0/24 routing-table=main gateway=10.31.12.2
+       immediate-gw=10.31.12.2%ether2 distance=1 scope=30 target-scope=10
+ 
+1    s ;;; Backup via gw-b
+       dst-address=198.51.100.0/24 routing-table=main gateway=10.31.13.2
+       immediate-gw=10.31.13.2%ether3 distance=2 scope=30 target-scope=10
+
+=== 16_disable_ether2 ===
+[core-rtr] $ /interface/disable ether2
+
+
+=== 17_failover_backup_active ===
+[core-rtr] $ /ip/route/print
+Flags: D - DYNAMIC; I - INACTIVE, A - ACTIVE; c - CONNECT, s - STATIC
+Columns: DST-ADDRESS, GATEWAY, ROUTING-TABLE, DISTANCE
+#     DST-ADDRESS      GATEWAY     ROUTING-TABLE  DISTANCE
+  DAc 10.0.2.0/24      ether1      main                  0
+  DAc 10.31.0.0/24     bridge-lan  main                  0
+  DAc 10.31.13.0/30    ether3      main                  0
+;;; Primary via gw-a
+0  Is 198.51.100.0/24  10.31.12.2  main                  1
+;;; Backup via gw-b
+1  As 198.51.100.0/24  10.31.13.2  main                  2
+
+=== 18_failover_detail_inactive_flag ===
+[core-rtr] $ /ip/route/print detail
+Flags: D - DYNAMIC; I - INACTIVE, A - ACTIVE; c - CONNECT, s - STATIC
+   DAc dst-address=10.0.2.0/24 routing-table=main gateway=ether1
+       immediate-gw=ether1 distance=0 scope=10 target-scope=5
+       local-address=10.0.2.15%ether1
+ 
+   DAc dst-address=10.31.0.0/24 routing-table=main gateway=bridge-lan
+       immediate-gw=bridge-lan distance=0 scope=10 target-scope=5
+       local-address=10.31.0.1%bridge-lan
+ 
+   DAc dst-address=10.31.13.0/30 routing-table=main gateway=ether3
+       immediate-gw=ether3 distance=0 scope=10 target-scope=5
+       local-address=10.31.13.1%ether3
+ 
+0   Is ;;; Primary via gw-a
+       dst-address=198.51.100.0/24 routing-table=main gateway=10.31.12.2
+       immediate-gw="" distance=1 scope=30 target-scope=10
+ 
+1   As ;;; Backup via gw-b
+       dst-address=198.51.100.0/24 routing-table=main gateway=10.31.13.2
+       immediate-gw=10.31.13.2%ether3 distance=2 scope=30 target-scope=10
+
+=== 19_ping_during_failover ===
+[core-rtr] $ /ping 198.51.100.10 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 198.51.100.10                              56  64 5ms348us  
+    1 198.51.100.10                              56  64 1ms573us  
+    2 198.51.100.10                              56  64 1ms637us  
+    sent=3 received=3 packet-loss=0% min-rtt=1ms573us avg-rtt=2ms852us 
+   max-rtt=5ms348us
+
+=== 20_enable_ether2 ===
+[core-rtr] $ /interface/enable ether2
+
+
+=== 21_primary_returns ===
+[core-rtr] $ /ip/route/print
+Flags: D - DYNAMIC; A - ACTIVE; c - CONNECT, s - STATIC
+Columns: DST-ADDRESS, GATEWAY, ROUTING-TABLE, DISTANCE
+#     DST-ADDRESS      GATEWAY     ROUTING-TABLE  DISTANCE
+  DAc 10.0.2.0/24      ether1      main                  0
+  DAc 10.31.0.0/24     bridge-lan  main                  0
+  DAc 10.31.12.0/30    ether2      main                  0
+  DAc 10.31.13.0/30    ether3      main                  0
+;;; Primary via gw-a
+0  As 198.51.100.0/24  10.31.12.2  main                  1
+;;; Backup via gw-b
+1   s 198.51.100.0/24  10.31.13.2  main                  2
+
+=== 22_add_blackhole ===
+[core-rtr] $ /ip/route/add dst-address=192.0.2.0/24 blackhole comment="Blackhole TEST-NET-1"
+
+
+=== 23_blackhole_print ===
+[core-rtr] $ /ip/route/print
+Flags: D - DYNAMIC; A - ACTIVE; c - CONNECT, s - STATIC
+Columns: DST-ADDRESS, GATEWAY, ROUTING-TABLE, DISTANCE
+#     DST-ADDRESS      GATEWAY     ROUTING-TABLE  DISTANCE
+  DAc 10.0.2.0/24      ether1      main                  0
+  DAc 10.31.0.0/24     bridge-lan  main                  0
+  DAc 10.31.12.0/30    ether2      main                  0
+  DAc 10.31.13.0/30    ether3      main                  0
+;;; Blackhole TEST-NET-1
+0  As 192.0.2.0/24                 main                  1
+;;; Primary via gw-a
+1  As 198.51.100.0/24  10.31.12.2  main                  1
+;;; Backup via gw-b
+2   s 198.51.100.0/24  10.31.13.2  main                  2
+
+=== 24_blackhole_detail ===
+[core-rtr] $ /ip/route/print detail where dst-address=192.0.2.0/24
+Flags: A - ACTIVE; s - STATIC
+0 As ;;; Blackhole TEST-NET-1
+     dst-address=192.0.2.0/24 routing-table=main blackhole immediate-gw=""
+     distance=1
+
+=== 25_ping_blackhole ===
+[core-rtr] $ /ping 192.0.2.5 count=2
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0                                                              22 (Inval...
+    1                                                              22 (Inval...
+    sent=2 received=0 packet-loss=100%
+
+=== 26_routing_route_blackhole_flag ===
+[core-rtr] $ /routing/route/print where afi=ip
+Flags: A - ACTIVE; c - CONNECT, s - STATIC; B - BLACKHOLE
+Columns: DST-ADDRESS, GATEWAY, AFI, ROUTING-TABLE, DISTANCE, SCOPE, 
+         TARGET-SCOPE, IMMEDIATE-GW
+    DST-ADDRESS      GATEWAY     AFI  ROUT  D  SCOPE  TA  IMMEDIATE-GW     
+Ac  10.0.2.0/24      ether1      ip   main  0     10   5  ether1           
+Ac  10.31.0.0/24     bridge-lan  ip   main  0     10   5  bridge-lan       
+Ac  10.31.12.0/30    ether2      ip   main  0     10   5  ether2           
+Ac  10.31.13.0/30    ether3      ip   main  0     10   5  ether3           
+;;; Blackhole TEST-NET-1
+AsB 192.0.2.0/24                 ip   main  1                              
+;;; Primary via gw-a
+As  198.51.100.0/24  10.31.12.2  ip   main  1     30  10  10.31.12.2%ether2
+;;; Backup via gw-b
+ s  198.51.100.0/24  10.31.13.2  ip   main  2     30  10  10.31.13.2%ether3
+
+=== 27_gw_a_loopbacks ===
+[gw-a] $ /ip/address/print
+Flags: D - DYNAMIC
+Columns: ADDRESS, NETWORK, INTERFACE, VRF
+#   ADDRESS           NETWORK       INTERFACE   VRF 
+0 D 10.0.2.15/24      10.0.2.0      ether1      main
+;;; Transit-to-core-rtr
+1   10.31.12.2/30     10.31.12.0    ether2      main
+;;; Simulated-Remote-Service
+2   198.51.100.10/24  198.51.100.0  bridge-svc  main
+3   172.16.31.1/32    172.16.31.1   lo-svc      main
+4   203.0.113.1/24    203.0.113.0   lo-svc      main
+
+=== 28_add_recursive_route ===
+[core-rtr] $ /ip/route/add dst-address=203.0.113.0/24 gateway=172.16.31.1 comment="Recursive via loopback"
+
+
+=== 29_recursive_inactive_unknown_gw ===
+[core-rtr] $ /ip/route/print detail where dst-address=203.0.113.0/24
+Flags: I - INACTIVE; s - STATIC
+3 Is ;;; Recursive via loopback
+     dst-address=203.0.113.0/24 routing-table=main gateway=172.16.31.1
+     immediate-gw="" distance=1 scope=30 target-scope=10
+
+=== 30_add_loopback_route ===
+[core-rtr] $ /ip/route/add dst-address=172.16.31.1/32 gateway=10.31.12.2 comment="Loopback reachable via gw-a"
+
+
+=== 31_recursive_still_inactive_scope ===
+[core-rtr] $ /ip/route/print detail where dst-address~"203.0.113|172.16"
+Flags: I - INACTIVE, A - ACTIVE; s - STATIC
+4 As ;;; Loopback reachable via gw-a
+     dst-address=172.16.31.1/32 routing-table=main gateway=10.31.12.2
+     immediate-gw=10.31.12.2%ether2 distance=1 scope=30 target-scope=10
+ 
+3 Is ;;; Recursive via loopback
+     dst-address=203.0.113.0/24 routing-table=main gateway=172.16.31.1
+     immediate-gw="" distance=1 scope=30 target-scope=10
+
+=== 32_ping_recursive_fails ===
+[core-rtr] $ /ping 203.0.113.1 count=2
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0                                                              no route ...
+    1                                                              no route ...
+    sent=2 received=0 packet-loss=100%
+
+=== 33_raise_target_scope_30 ===
+[core-rtr] $ /ip/route/set [find comment="Recursive via loopback"] target-scope=30
+
+
+=== 34_recursive_active ===
+[core-rtr] $ /ip/route/print detail where dst-address~"203.0.113|172.16"
+Flags: A - ACTIVE; s - STATIC
+4 As ;;; Loopback reachable via gw-a
+     dst-address=172.16.31.1/32 routing-table=main gateway=10.31.12.2
+     immediate-gw=10.31.12.2%ether2 distance=1 scope=30 target-scope=10
+ 
+3 As ;;; Recursive via loopback
+     dst-address=203.0.113.0/24 routing-table=main gateway=172.16.31.1
+     immediate-gw=10.31.12.2%ether2 distance=1 scope=30 target-scope=30
+
+=== 35_ping_recursive_ok ===
+[core-rtr] $ /ping 203.0.113.1 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 203.0.113.1                                56  64 2ms320us  
+    1 203.0.113.1                                56  64 1ms895us  
+    2 203.0.113.1                                56  64 1ms789us  
+    sent=3 received=3 packet-loss=0% min-rtt=1ms789us avg-rtt=2ms1us 
+   max-rtt=2ms320us
+
+=== 36_lower_scope_of_resolver ===
+[core-rtr] $ /ip/route/set [find comment="Loopback reachable via gw-a"] scope=10; /ip/route/set [find comment="Recursive via loopback"] target-scope=10
+
+
+=== 37_resolver_scope10_allows_again ===
+[core-rtr] $ /ip/route/print detail where dst-address~"203.0.113|172.16"
+Flags: I - INACTIVE, A - ACTIVE; s - STATIC
+4 As ;;; Loopback reachable via gw-a
+     dst-address=172.16.31.1/32 routing-table=main gateway=10.31.12.2
+     immediate-gw=10.31.12.2%ether2 distance=1 scope=10 target-scope=10
+ 
+3 Is ;;; Recursive via loopback
+     dst-address=203.0.113.0/24 routing-table=main gateway=172.16.31.1
+     immediate-gw="" distance=1 scope=30 target-scope=10
+
+=== 38_restore_defaults ===
+[core-rtr] $ /ip/route/set [find comment="Loopback reachable via gw-a"] scope=30; /ip/route/set [find comment="Recursive via loopback"] target-scope=30
+
+
+=== 39_restored ===
+[core-rtr] $ /ip/route/print detail where dst-address~"203.0.113|172.16"
+Flags: A - ACTIVE; s - STATIC
+4 As ;;; Loopback reachable via gw-a
+     dst-address=172.16.31.1/32 routing-table=main gateway=10.31.12.2
+     immediate-gw=10.31.12.2%ether2 distance=1 scope=30 target-scope=10
+ 
+3 As ;;; Recursive via loopback
+     dst-address=203.0.113.0/24 routing-table=main gateway=172.16.31.1
+     immediate-gw=10.31.12.2%ether2 distance=1 scope=30 target-scope=30
+
+=== 40_equal_distance ===
+[core-rtr] $ /ip/route/set [find comment="Backup via gw-b"] distance=1
+
+
+=== 41_ecmp_flags ===
+[core-rtr] $ /ip/route/print
+Flags: D - DYNAMIC; A - ACTIVE; c - CONNECT, s - STATIC; + - ECMP
+Columns: DST-ADDRESS, GATEWAY, ROUTING-TABLE, DISTANCE
+#      DST-ADDRESS      GATEWAY      ROUTING-TABLE  DISTANCE
+  DAc  10.0.2.0/24      ether1       main                  0
+  DAc  10.31.0.0/24     bridge-lan   main                  0
+  DAc  10.31.12.0/30    ether2       main                  0
+  DAc  10.31.13.0/30    ether3       main                  0
+;;; Loopback reachable via gw-a
+0  As  172.16.31.1/32   10.31.12.2   main                  1
+;;; Blackhole TEST-NET-1
+1  As  192.0.2.0/24                  main                  1
+;;; Primary via gw-a
+2  As+ 198.51.100.0/24  10.31.12.2   main                  1
+;;; Backup via gw-b
+3  As+ 198.51.100.0/24  10.31.13.2   main                  1
+;;; Recursive via loopback
+4  As  203.0.113.0/24   172.16.31.1  main                  1
+
+=== 42_ecmp_detail ===
+[core-rtr] $ /ip/route/print detail
+Flags: D - DYNAMIC; A - ACTIVE; c - CONNECT, s - STATIC; + - ECMP
+   DAc  dst-address=10.0.2.0/24 routing-table=main gateway=ether1
+        immediate-gw=ether1 distance=0 scope=10 target-scope=5
+        local-address=10.0.2.15%ether1
+ 
+   DAc  dst-address=10.31.0.0/24 routing-table=main gateway=bridge-lan
+        immediate-gw=bridge-lan distance=0 scope=10 target-scope=5
+        local-address=10.31.0.1%bridge-lan
+ 
+   DAc  dst-address=10.31.12.0/30 routing-table=main gateway=ether2
+        immediate-gw=ether2 distance=0 scope=10 target-scope=5
+        local-address=10.31.12.1%ether2
+ 
+   DAc  dst-address=10.31.13.0/30 routing-table=main gateway=ether3
+        immediate-gw=ether3 distance=0 scope=10 target-scope=5
+        local-address=10.31.13.1%ether3
+ 
+0   As  ;;; Loopback reachable via gw-a
+        dst-address=172.16.31.1/32 routing-table=main gateway=10.31.12.2
+        immediate-gw=10.31.12.2%ether2 distance=1 scope=30 target-scope=10
+ 
+1   As  ;;; Blackhole TEST-NET-1
+        dst-address=192.0.2.0/24 routing-table=main blackhole immediate-gw=""
+        distance=1
+ 
+2   As+ ;;; Primary via gw-a
+        dst-address=198.51.100.0/24 routing-table=main gateway=10.31.12.2
+        immediate-gw=10.31.12.2%ether2 distance=1 scope=30 target-scope=10
+ 
+3   As+ ;;; Backup via gw-b
+        dst-address=198.51.100.0/24 routing-table=main gateway=10.31.13.2
+        immediate-gw=10.31.13.2%ether3 distance=1 scope=30 target-scope=10
+ 
+4   As  ;;; Recursive via loopback
+        dst-address=203.0.113.0/24 routing-table=main gateway=172.16.31.1
+        immediate-gw=10.31.12.2%ether2 distance=1 scope=30 target-scope=30
+
+=== 43_ecmp_counters_setup ===
+[core-rtr] $ /ip/firewall/filter/add chain=output dst-address=198.51.100.10 out-interface=ether2 action=passthrough comment="Count ECMP via gw-a"; /ip/firewall/filter/add chain=output dst-address=198.51.100.10 out-interface=ether3 action=passthrough comment="Count ECMP via gw-b"
+
+
+=== 44_ecmp_sources ===
+[core-rtr] $ /ip/address/print where interface=bridge-lan
+Columns: ADDRESS, NETWORK, INTERFACE, VRF
+ # ADDRESS       NETWORK    INTERFACE   VRF 
+;;; LAN
+ 1 10.31.0.1/24  10.31.0.0  bridge-lan  main
+;;; ECMP source 2
+ 4 10.31.0.2/24  10.31.0.0  bridge-lan  main
+;;; ECMP source 3
+ 5 10.31.0.3/24  10.31.0.0  bridge-lan  main
+;;; ECMP source 4
+ 6 10.31.0.4/24  10.31.0.0  bridge-lan  main
+;;; ECMP source 5
+ 7 10.31.0.5/24  10.31.0.0  bridge-lan  main
+;;; ECMP source 6
+ 8 10.31.0.6/24  10.31.0.0  bridge-lan  main
+;;; ECMP source 7
+ 9 10.31.0.7/24  10.31.0.0  bridge-lan  main
+;;; ECMP source 8
+10 10.31.0.8/24  10.31.0.0  bridge-lan  main
+;;; ECMP source 9
+11 10.31.0.9/24  10.31.0.0  bridge-lan  main
+
+=== 45_ecmp_pings_varied_sources ===
+[core-rtr] $ for src 10.31.0.1 .. 10.31.0.9: /ping 198.51.100.10 count=2 src-address=<src>
+src-address=10.31.0.1: sent=2 received=2 packet-loss=0% min-rtt=2ms355us avg-rtt=2ms698us
+src-address=10.31.0.2: sent=2 received=2 packet-loss=0% min-rtt=1ms67us avg-rtt=1ms570us
+src-address=10.31.0.3: sent=2 received=2 packet-loss=0% min-rtt=1ms480us avg-rtt=1ms816us
+src-address=10.31.0.4: sent=2 received=2 packet-loss=0% min-rtt=1ms743us avg-rtt=1ms998us
+src-address=10.31.0.5: sent=2 received=2 packet-loss=0% min-rtt=1ms953us avg-rtt=2ms3us
+src-address=10.31.0.6: sent=2 received=2 packet-loss=0% min-rtt=1ms53us avg-rtt=1ms288us
+src-address=10.31.0.7: sent=2 received=2 packet-loss=0% min-rtt=1ms301us avg-rtt=1ms823us
+src-address=10.31.0.8: sent=2 received=2 packet-loss=0% min-rtt=1ms653us avg-rtt=1ms974us
+src-address=10.31.0.9: sent=2 received=2 packet-loss=0% min-rtt=1ms601us avg-rtt=1ms611us
+
+=== 46_ecmp_split_counters ===
+[core-rtr] $ /ip/firewall/filter/print stats
+Columns: CHAIN, ACTION, BYTES, PACKETS
+# CHAIN   ACTION       BYTES  PACKETS
+;;; Count ECMP via gw-a
+0 output  passthrough    336        6
+;;; Count ECMP via gw-b
+1 output  passthrough    616       11
+
+=== 47_final_table ===
+[core-rtr] $ /ip/route/print
+Flags: D - DYNAMIC; A - ACTIVE; c - CONNECT, s - STATIC; + - ECMP
+Columns: DST-ADDRESS, GATEWAY, ROUTING-TABLE, DISTANCE
+#      DST-ADDRESS      GATEWAY      ROUTING-TABLE  DISTANCE
+  DAc  10.0.2.0/24      ether1       main                  0
+  DAc+ 10.31.0.0/24     bridge-lan   main                  0
+  DAc+ 10.31.0.0/24     bridge-lan   main                  0
+  DAc+ 10.31.0.0/24     bridge-lan   main                  0
+  DAc+ 10.31.0.0/24     bridge-lan   main                  0
+  DAc+ 10.31.0.0/24     bridge-lan   main                  0
+  DAc+ 10.31.0.0/24     bridge-lan   main                  0
+  DAc+ 10.31.0.0/24     bridge-lan   main                  0
+  DAc+ 10.31.0.0/24     bridge-lan   main                  0
+  DAc+ 10.31.0.0/24     bridge-lan   main                  0
+  DAc  10.31.12.0/30    ether2       main                  0
+  DAc  10.31.13.0/30    ether3       main                  0
+;;; Loopback reachable via gw-a
+0  As  172.16.31.1/32   10.31.12.2   main                  1
+;;; Blackhole TEST-NET-1
+1  As  192.0.2.0/24                  main                  1
+;;; Primary via gw-a
+2  As+ 198.51.100.0/24  10.31.12.2   main                  1
+;;; Backup via gw-b
+3  As+ 198.51.100.0/24  10.31.13.2   main                  1
+;;; Recursive via loopback
+4  As  203.0.113.0/24   172.16.31.1  main                  1
+
+=== 48_final_routing_route ===
+[core-rtr] $ /routing/route/print where afi=ip
+Flags: A - ACTIVE; c - CONNECT, s - STATIC; + - ECMP, B - BLACKHOLE
+Columns: DST-ADDRESS, GATEWAY, AFI, ROUTING-TABLE, DISTANCE, SCOPE, 
+         TARGET-SCOPE, IMMEDIATE-GW
+    DST-ADDRESS      GATEWAY      AFI  ROUT  D  SCOPE  TA  IMMEDIATE-GW     
+Ac  10.0.2.0/24      ether1       ip   main  0     10   5  ether1           
+Ac+ 10.31.0.0/24     bridge-lan   ip   main  0     10   5  bridge-lan       
+Ac+ 10.31.0.0/24     bridge-lan   ip   main  0     10   5  bridge-lan       
+Ac+ 10.31.0.0/24     bridge-lan   ip   main  0     10   5  bridge-lan       
+Ac+ 10.31.0.0/24     bridge-lan   ip   main  0     10   5  bridge-lan       
+Ac+ 10.31.0.0/24     bridge-lan   ip   main  0     10   5  bridge-lan       
+Ac+ 10.31.0.0/24     bridge-lan   ip   main  0     10   5  bridge-lan       
+Ac+ 10.31.0.0/24     bridge-lan   ip   main  0     10   5  bridge-lan       
+Ac+ 10.31.0.0/24     bridge-lan   ip   main  0     10   5  bridge-lan       
+Ac+ 10.31.0.0/24     bridge-lan   ip   main  0     10   5  bridge-lan       
+Ac  10.31.12.0/30    ether2       ip   main  0     10   5  ether2           
+Ac  10.31.13.0/30    ether3       ip   main  0     10   5  ether3           
+;;; Loopback reachable via gw-a
+As  172.16.31.1/32   10.31.12.2   ip   main  1     30  10  10.31.12.2%ether2
+;;; Blackhole TEST-NET-1
+AsB 192.0.2.0/24                  ip   main  1                              
+;;; Primary via gw-a
+As+ 198.51.100.0/24  10.31.12.2   ip   main  1     30  10  10.31.12.2%ether2
+;;; Backup via gw-b
+As+ 198.51.100.0/24  10.31.13.2   ip   main  1     30  10  10.31.13.2%ether3
+;;; Recursive via loopback
+As  203.0.113.0/24   172.16.31.1  ip   main  1     30  30  10.31.12.2%ether2

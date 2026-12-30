@@ -5,7 +5,7 @@
 
 Official hands-on lab repository for **MikroTik CHR & RouterOS: From Basics to Advanced Networking** by **Emmanuel Corels** (**Emmanuel Corels Academy**, www.emmanuelcorels.com).
 
-> **Copy-Paste Command Reference:** Start here → **[COMMANDS_AND_EXPLANATIONS.md](COMMANDS_AND_EXPLANATIONS.md)** (and printable **[COMMANDS_AND_EXPLANATIONS.pdf](COMMANDS_AND_EXPLANATIONS.pdf)**) — verified RouterOS v7 commands and concise line-by-line *how-and-why* explanations for **Lessons 1–29**.
+> **Copy-Paste Command Reference:** Start here → **[COMMANDS_AND_EXPLANATIONS.md](COMMANDS_AND_EXPLANATIONS.md)** (and printable **[COMMANDS_AND_EXPLANATIONS.pdf](COMMANDS_AND_EXPLANATIONS.pdf)**) — verified RouterOS v7 commands and concise line-by-line *how-and-why* explanations for **Lessons 1–31**.
 
 ## Course Structure
 
@@ -45,5 +45,8 @@ Official hands-on lab repository for **MikroTik CHR & RouterOS: From Basics to A
   - `lesson-30-device-hardening-ssh-pki-romon/` — **Stage 6 Finale** 3-node CHR 7.25.3 lab: services & L2 lockdown, `netops-ro` & `ed25519` SSH + `strong-crypto`, local EC `secp384r1` PKI/TLS 1.2, RoMON out-of-band overlay, and unified L26–L30 firewall (`edge_fw_lesson30.rsc`, `mgmt_jump_lesson30.rsc`, `lablib30.py`, `run_gt30.py`)
   - `challenge/` & `solution/` — Stage 6 Finale hands-on hardening challenge and worked solution
   - `stage06_firewall_hardening_cheatsheet.pdf` — 1-page Stage 6 Firewall & Hardening quick-reference PDF
+
+- **Stage 7 — Static Routing, VRF, Policy Routing & Multi-WAN Resilience** (`stage-07-static-routing-vrf/`)
+  - `lesson-31-routing-table-distance-scope-ecmp/` — **Stage 7 opener** 3-node CHR 7.25.3 lab (`gw-a`, `core-rtr`, `gw-b`): failure-first `no route`, connected/static/blackhole routes and flags, administrative distance with a floating backup and failover, recursive next hops with `scope` and `target-scope`, and ECMP (`A s +`) across both gateways (`core_rtr_lesson31.rsc`, `lablib31.py`, `run_gt31.py`)
 
 *(Additional lessons and stages are added serially as the course progresses.)*

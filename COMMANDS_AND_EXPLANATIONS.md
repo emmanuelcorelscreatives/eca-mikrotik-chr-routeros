@@ -1,10 +1,10 @@
-# MikroTik CHR & RouterOS v7: Copy-Paste Commands & Explanations Guide (Lessons 1–27)
+# MikroTik CHR & RouterOS v7: Copy-Paste Commands & Explanations Guide (Lessons 1–31)
 
 **Course:** MikroTik CHR & RouterOS: From Basics to Advanced Networking  
 **Instructor:** Emmanuel Corels — **Emmanuel Corels Academy** (www.emmanuelcorels.com)  
 **RouterOS Version Verified:** 7.25.3 (CHR & RouterBOARD/CRS/CCR equivalents noted)
 
-> Every command below is verified against live labs from Lessons 1–27. Use this guide as your copy-paste reference alongside the video lessons, paying close attention to the **Why & How It Works** notes so you understand every flag before running it in production.
+> Every command below is verified against live labs from Lessons 1–31. Use this guide as your copy-paste reference alongside the video lessons, paying close attention to the **Why & How It Works** notes so you understand every flag before running it in production.
 
 ---
 
@@ -526,3 +526,50 @@ ping -c 2 127.0.0.1
 - **`password-authentication=yes-if-no-key` & `strong-crypto=yes`:** Keyed accounts like `corels-ops` can only log in with their `ed25519` private key (password attempts are rejected with `Permission denied`), while modern ciphers/MACs replace legacy SHA-1/weak DH. Always test your new key login before running `/user/disable admin`.
 - **EC `secp384r1` PKI with SANs:** Elliptic-curve keys sign in under a second on CHR, and Subject Alternative Names (`DNS:` + `IP:`) satisfy modern TLS clients so `curl --cacert eca-root-ca.crt` validates cleanly without `-k`.
 - **RoMON out-of-band rescue:** RoMON operates at Layer 2 with a shared secret so `mgmt-jump` can still reach `edge-fw` even if Layer 3 IP breaks—provided `forbid=yes` is explicitly set on every WAN port.
+
+---
+
+## Lesson 31 — Routing Table Anatomy: Administrative Distance, Scope & ECMP (Stage 7 Opener)
+
+### Routing Table Commands (RouterOS 7.25.3, verified on core-rtr)
+```routeros
+# 0. Keep the management address but drop the DHCP default route, so missing routes show "no route"
+/ip dhcp-client set [find] add-default-route=no
+
+# 1. Read the table: D dynamic, A active, I inactive, c connected, s static, + ECMP
+/ip route print
+/ip route print detail
+/routing route print where afi=ip
+
+# 2. Static route to the remote service (fixes "no route")
+/ip route add dst-address=198.51.100.0/24 gateway=10.31.12.2 comment="Primary via gw-a"
+/ping 198.51.100.10 count=3
+/ip route check 198.51.100.10 once
+
+# 3. Blackhole route: no gateway, silently discards, flag B
+/ip route add dst-address=192.0.2.0/24 blackhole comment="Blackhole TEST-NET-1"
+
+# 4. Floating backup with a higher administrative distance
+/ip route add dst-address=198.51.100.0/24 gateway=10.31.13.2 distance=2 comment="Backup via gw-b"
+/interface disable ether2
+/ip route print
+/interface enable ether2
+
+# 5. Recursive next hop: target-scope must be higher than the resolving route's scope
+/ip route add dst-address=172.16.31.1/32 gateway=10.31.12.2 comment="Loopback reachable via gw-a"
+/ip route add dst-address=203.0.113.0/24 gateway=172.16.31.1 comment="Recursive via loopback"
+/ip route set [find comment="Recursive via loopback"] target-scope=30
+
+# 6. ECMP: equal distance makes both routes active (A s +)
+/ip route set [find comment="Backup via gw-b"] distance=1
+/ip firewall filter add chain=output dst-address=198.51.100.10 out-interface=ether2 action=passthrough comment="Count ECMP via gw-a"
+/ip firewall filter add chain=output dst-address=198.51.100.10 out-interface=ether3 action=passthrough comment="Count ECMP via gw-b"
+/ip firewall filter print stats
+```
+
+### Why & How It Works
+- **Connected vs static:** connected routes are created automatically with distance 0 and scope 10. Static routes default to distance 1, scope 30 and target-scope 10.
+- **Distance (administrative distance):** when routes to the same prefix compete, the lowest distance wins. A backup at distance 2 is listed as `s` without `A` while the primary is usable. The `I` flag means the route cannot be used at all, for example its gateway is unreachable, and its `immediate-gw` is empty.
+- **Blackhole:** a blackhole route discards matching traffic locally. `/routing/route/print` shows the `B` flag.
+- **Scope and target-scope:** a recursive gateway is resolved through another route. In this lab the recursive route stayed inactive with the default target-scope 10 while the route to its gateway was a static route with scope 30. Setting `target-scope=30` resolved `immediate-gw` to `10.31.12.2%ether2`. With the resolving route at scope 10, target-scope 10 still failed and target-scope 11 succeeded.
+- **ECMP:** two active routes to the same prefix with the same distance are marked `+`. RouterOS hashes flows across the gateways. In the capture, the ether2 counter recorded 6 packets and the ether3 counter recorded 11 packets.
