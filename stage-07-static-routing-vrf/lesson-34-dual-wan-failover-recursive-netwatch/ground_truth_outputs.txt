@@ -1,0 +1,367 @@
+
+=== BASE-01: edge-rtr addresses [edge-rtr] ===
+$ /ip/address/print
+Flags: D - DYNAMIC
+Columns: ADDRESS, NETWORK, INTERFACE, VRF
+#   ADDRESS          NETWORK       INTERFACE   VRF 
+0 D 10.0.2.15/24     10.0.2.0      ether1      main
+;;; WAN1-ISP-A
+1   10.34.10.2/30    10.34.10.0    ether2      main
+;;; WAN2-ISP-B
+2   10.34.20.2/30    10.34.20.0    ether3      main
+;;; Office-LAN-GW
+3   192.168.34.1/24  192.168.34.0  bridge-lan  main
+
+=== BASE-02: isp-a addresses [isp-a] ===
+$ /ip/address/print
+Flags: D - DYNAMIC
+Columns: ADDRESS, NETWORK, INTERFACE, VRF
+#   ADDRESS           NETWORK        INTERFACE        VRF 
+0 D 10.0.2.15/24      10.0.2.0       ether1           main
+;;; ISP-A-WAN1-GW
+1   10.34.10.1/30     10.34.10.0     ether2           main
+;;; Recursive-Canary-A
+2   203.0.113.1/32    203.0.113.1    bridge-canary-a  main
+;;; Netwatch-Probe-A
+3   203.0.113.11/32   203.0.113.11   bridge-nw-a      main
+;;; Internet-App-Via-ISP-A
+4   198.51.100.10/32  198.51.100.10  bridge-inet-a    main
+
+=== BASE-03: isp-b addresses [isp-b] ===
+$ /ip/address/print
+Flags: D - DYNAMIC
+Columns: ADDRESS, NETWORK, INTERFACE, VRF
+#   ADDRESS           NETWORK        INTERFACE        VRF 
+0 D 10.0.2.15/24      10.0.2.0       ether1           main
+;;; ISP-B-WAN2-GW
+1   10.34.20.1/30     10.34.20.0     ether2           main
+;;; Recursive-Canary-B
+2   203.0.113.2/32    203.0.113.2    bridge-canary-b  main
+;;; Netwatch-Probe-B
+3   203.0.113.22/32   203.0.113.22   bridge-nw-b      main
+;;; Internet-App-Via-ISP-B
+4   198.51.100.10/32  198.51.100.10  bridge-inet-b    main
+
+=== D1-01: Add naive WAN1 primary [edge-rtr] ===
+$ /ip/route/add dst-address=0.0.0.0/0 gateway=10.34.10.1 distance=1 check-gateway=ping comment="WAN1-Naive"
+
+
+=== D1-02: Add naive WAN2 backup [edge-rtr] ===
+$ /ip/route/add dst-address=0.0.0.0/0 gateway=10.34.20.1 distance=2 check-gateway=ping comment="WAN2-Naive"
+
+
+=== D1-03: Show naive routes [edge-rtr] ===
+$ /ip/route/print where dst-address=0.0.0.0/0
+Flags: A - ACTIVE; s - STATIC
+Columns: DST-ADDRESS, GATEWAY, ROUTING-TABLE, DISTANCE
+ #    DST-ADDRESS  GATEWAY     ROUTING-TABLE  DISTANCE
+;;; WAN1-Naive
+12 As 0.0.0.0/0    10.34.10.1  main                  1
+;;; WAN2-Naive
+13  s 0.0.0.0/0    10.34.20.1  main                  2
+
+=== D1-04: Baseline ping Internet app [edge-rtr] ===
+$ /ping 198.51.100.10 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 198.51.100.10                              56  64 2ms131us  
+    1 198.51.100.10                              56  64 1ms805us  
+    2 198.51.100.10                              56  64 1ms875us  
+    sent=3 received=3 packet-loss=0% min-rtt=1ms805us avg-rtt=1ms937us 
+   max-rtt=2ms131us
+
+=== D1-05: Prove traffic hit ISP-A [isp-a] ===
+$ /ip/firewall/filter/print stats where comment="ISP-A-APP-HITS"
+Columns: CHAIN, ACTION, BYTES, PACKETS
+# CHAIN  ACTION       BYTES  PACKETS
+;;; ISP-A-APP-HITS
+0 input  passthrough    168        3
+
+=== D1-06: Enable ISP-A upstream brownout [isp-a] ===
+$ /ip/firewall/filter/enable [find where comment="sim-isp-a-outage"]
+
+
+=== D1-07: Local gateway 10.34.10.1 STILL pings! [edge-rtr] ===
+$ /ping 10.34.10.1 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 10.34.10.1                                 56  64 1ms664us  
+    1 10.34.10.1                                 56  64 1ms840us  
+    2 10.34.10.1                                 56  64 1ms893us  
+    sent=3 received=3 packet-loss=0% min-rtt=1ms664us avg-rtt=1ms799us 
+   max-rtt=1ms893us
+
+=== D1-08: Naive WAN1 stays Active (As)! [edge-rtr] ===
+$ /ip/route/print where dst-address=0.0.0.0/0
+Flags: A - ACTIVE; s - STATIC
+Columns: DST-ADDRESS, GATEWAY, ROUTING-TABLE, DISTANCE
+ #    DST-ADDRESS  GATEWAY     ROUTING-TABLE  DISTANCE
+;;; WAN1-Naive
+12 As 0.0.0.0/0    10.34.10.1  main                  1
+;;; WAN2-Naive
+13  s 0.0.0.0/0    10.34.20.1  main                  2
+
+=== D1-09: Internet app 198.51.100.10 is BLACKHOLED! [edge-rtr] ===
+$ /ping 198.51.100.10 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 198.51.100.10                                                timeout     
+    1 198.51.100.10                                                timeout     
+    2 198.51.100.10                                                timeout     
+    sent=3 received=0 packet-loss=100%
+
+=== D2-01: Pin Canary A (203.0.113.1/32) via ISP-A [edge-rtr] ===
+$ /ip/route/add dst-address=203.0.113.1/32 gateway=10.34.10.1 scope=10 target-scope=10 comment="Canary-ISP-A"
+
+
+=== D2-02: Pin Canary B (203.0.113.2/32) via ISP-B [edge-rtr] ===
+$ /ip/route/add dst-address=203.0.113.2/32 gateway=10.34.20.1 scope=10 target-scope=10 comment="Canary-ISP-B"
+
+
+=== D2-03: Recursive WAN1 default (distance=1, target-scope=11) [edge-rtr] ===
+$ /ip/route/add dst-address=0.0.0.0/0 gateway=203.0.113.1 distance=1 check-gateway=ping target-scope=11 comment="WAN1-Recursive"
+
+
+=== D2-04: Recursive WAN2 backup (distance=2, target-scope=11) [edge-rtr] ===
+$ /ip/route/add dst-address=0.0.0.0/0 gateway=203.0.113.2 distance=2 check-gateway=ping target-scope=11 comment="WAN2-Recursive"
+
+
+=== D2-05: Show recursive routes (detail) [edge-rtr] ===
+$ /ip/route/print detail where static
+Flags: A - ACTIVE; s - STATIC
+14 As ;;; WAN1-Recursive
+      dst-address=0.0.0.0/0 routing-table=main gateway=203.0.113.1
+      immediate-gw=10.34.10.1%ether2 check-gateway=ping distance=1 scope=30
+      target-scope=11
+ 
+15  s ;;; WAN2-Recursive
+      dst-address=0.0.0.0/0 routing-table=main gateway=203.0.113.2
+      immediate-gw=10.34.20.1%ether3 check-gateway=ping distance=2 scope=30
+      target-scope=11
+ 
+16 As ;;; Canary-ISP-A
+      dst-address=203.0.113.1/32 routing-table=main gateway=10.34.10.1
+      immediate-gw=10.34.10.1%ether2 distance=1 scope=10 target-scope=10
+ 
+17 As ;;; Canary-ISP-B
+      dst-address=203.0.113.2/32 routing-table=main gateway=10.34.20.1
+      immediate-gw=10.34.20.1%ether3 distance=1 scope=10 target-scope=10
+
+=== D2-06: Baseline ping via ISP-A [edge-rtr] ===
+$ /ping 198.51.100.10 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 198.51.100.10                              56  64 1ms695us  
+    1 198.51.100.10                              56  64 2ms352us  
+    2 198.51.100.10                              56  64 2ms70us   
+    sent=3 received=3 packet-loss=0% min-rtt=1ms695us avg-rtt=2ms39us 
+   max-rtt=2ms352us
+
+=== D2-07: Confirm ISP-A hits [isp-a] ===
+$ /ip/firewall/filter/print stats where comment="ISP-A-APP-HITS"
+Columns: CHAIN, ACTION, BYTES, PACKETS
+# CHAIN  ACTION       BYTES  PACKETS
+;;; ISP-A-APP-HITS
+0 input  passthrough    168        3
+
+=== D2-08: Trigger ISP-A upstream brownout [isp-a] ===
+$ /ip/firewall/filter/enable [find where comment="sim-isp-a-outage"]
+
+
+=== D2-09: Recursive failover elapsed seconds [edge-rtr] ===
+$ # poll
+failover_sec=27.4
+
+=== D2-10: Routes AFTER recursive failover [edge-rtr] ===
+$ /ip/route/print detail where dst-address=0.0.0.0/0
+Flags: I - INACTIVE, A - ACTIVE; s - STATIC
+14 Is ;;; WAN1-Recursive
+      dst-address=0.0.0.0/0 routing-table=main gateway=203.0.113.1
+      immediate-gw="" check-gateway=ping distance=1 scope=30 target-scope=11
+ 
+15 As ;;; WAN2-Recursive
+      dst-address=0.0.0.0/0 routing-table=main gateway=203.0.113.2
+      immediate-gw=10.34.20.1%ether3 check-gateway=ping distance=2 scope=30
+      target-scope=11
+
+=== D2-11: Local gateway 10.34.10.1 STILL responds! [edge-rtr] ===
+$ /ping 10.34.10.1 count=2
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 10.34.10.1                                 56  64 1ms749us  
+    1 10.34.10.1                                 56  64 2ms251us  
+    sent=2 received=2 packet-loss=0% min-rtt=1ms749us avg-rtt=2ms 
+   max-rtt=2ms251us
+
+=== D2-12: Internet app 198.51.100.10 RECOVERED via ISP-B! [edge-rtr] ===
+$ /ping 198.51.100.10 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 198.51.100.10                              56  64 2ms108us  
+    1 198.51.100.10                              56  64 2ms79us   
+    2 198.51.100.10                              56  64 2ms287us  
+    sent=3 received=3 packet-loss=0% min-rtt=2ms79us avg-rtt=2ms158us 
+   max-rtt=2ms287us
+
+=== D2-13: Prove packets hit ISP-B! [isp-b] ===
+$ /ip/firewall/filter/print stats where comment="ISP-B-APP-HITS"
+Columns: CHAIN, ACTION, BYTES, PACKETS
+# CHAIN  ACTION       BYTES  PACKETS
+;;; ISP-B-APP-HITS
+0 input  passthrough    168        3
+
+=== D2-14: Restore ISP-A upstream [isp-a] ===
+$ /ip/firewall/filter/disable [find where comment="sim-isp-a-outage"]
+
+
+=== D2-15: Recursive failback elapsed seconds [edge-rtr] ===
+$ # poll
+failback_sec=6.4
+
+=== D2-16: Routes AFTER recursive failback [edge-rtr] ===
+$ /ip/route/print where dst-address=0.0.0.0/0
+Flags: A - ACTIVE; s - STATIC
+Columns: DST-ADDRESS, GATEWAY, ROUTING-TABLE, DISTANCE
+ #    DST-ADDRESS  GATEWAY      ROUTING-TABLE  DISTANCE
+;;; WAN1-Recursive
+14 As 0.0.0.0/0    203.0.113.1  main                  1
+;;; WAN2-Recursive
+15  s 0.0.0.0/0    203.0.113.2  main                  2
+
+=== D2-17: Ping after failback [edge-rtr] ===
+$ /ping 198.51.100.10 count=2
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 198.51.100.10                              56  64 1ms564us  
+    1 198.51.100.10                              56  64 1ms799us  
+    sent=2 received=2 packet-loss=0% min-rtt=1ms564us avg-rtt=1ms681us 
+   max-rtt=1ms799us
+
+=== D2-18: Prove ISP-A counter incremented again [isp-a] ===
+$ /ip/firewall/filter/print stats where comment="ISP-A-APP-HITS"
+Columns: CHAIN, ACTION, BYTES, PACKETS
+# CHAIN  ACTION       BYTES  PACKETS
+;;; ISP-A-APP-HITS
+0 input  passthrough    280        5
+
+=== D3-01: Add WAN1 default (comment=WAN1-Netwatch, dist=1) [edge-rtr] ===
+$ /ip/route/add dst-address=0.0.0.0/0 gateway=10.34.10.1 distance=1 comment="WAN1-Netwatch"
+
+
+=== D3-02: Add WAN2 default (comment=WAN2-Netwatch, dist=2) [edge-rtr] ===
+$ /ip/route/add dst-address=0.0.0.0/0 gateway=10.34.20.1 distance=2 comment="WAN2-Netwatch"
+
+
+=== D3-03: Pin Netwatch probe 203.0.113.11/32 via ISP-A [edge-rtr] ===
+$ /ip/route/add dst-address=203.0.113.11/32 gateway=10.34.10.1 distance=1 comment="NW-Probe-ISP-A"
+
+
+=== D3-04: Add anti-flap blackhole fallback for 203.0.113.11/32 (dist=254) [edge-rtr] ===
+$ /ip/route/add dst-address=203.0.113.11/32 blackhole distance=254 comment="NW-Probe-Anti-Leak"
+
+
+=== D3-05: Add RouterOS v7 Netwatch type=icmp probe [edge-rtr] ===
+$ /tool/netwatch/add type=icmp host=203.0.113.11 interval=3s timeout=1s packet-count=3 packet-interval=200ms thr-loss-percent=85% down-script={/ip/route/set [find where comment="WAN1-Netwatch"] distance=10; :log warning "NETWATCH: ISP-A DOWN -> switched to ISP-B"} up-script={/ip/route/set [find where comment="WAN1-Netwatch"] distance=1; :log info "NETWATCH: ISP-A UP -> restored primary"} comment="Monitor-ISP-A"
+
+
+=== D3-06: Netwatch baseline status (up) [edge-rtr] ===
+$ /tool/netwatch/print detail
+0  ;;; Monitor-ISP-A
+   host=203.0.113.11 type=icmp interval=3s timeout=1s
+   up-script=/ip/route/set [find where comment="WAN1-Netwatch"] distance=1; 
+      :log info "NETWATCH: ISP-A UP -> restored primary"
+   down-script=/ip/route/set [find where comment="WAN1-Netwatch"] distance=10; 
+      :log warning "NETWATCH: ISP-A DOWN -> switched to ISP-B"
+   packet-interval=200ms packet-count=3 thr-loss-percent=85% status=up
+
+=== D3-07: Routes baseline [edge-rtr] ===
+$ /ip/route/print where static
+Flags: A - ACTIVE; s - STATIC
+Columns: DST-ADDRESS, GATEWAY, ROUTING-TABLE, DISTANCE
+ #    DST-ADDRESS      GATEWAY     ROUTING-TABLE  DISTANCE
+;;; WAN1-Netwatch
+18 As 0.0.0.0/0        10.34.10.1  main                  1
+;;; WAN2-Netwatch
+19  s 0.0.0.0/0        10.34.20.1  main                  2
+;;; NW-Probe-ISP-A
+20 As 203.0.113.11/32  10.34.10.1  main                  1
+;;; NW-Probe-Anti-Leak
+21  s 203.0.113.11/32              main                254
+
+=== D3-08: Trigger ISP-A upstream brownout [isp-a] ===
+$ /ip/firewall/filter/enable [find where comment="sim-isp-a-outage"]
+
+
+=== D3-09: Netwatch failover elapsed seconds [edge-rtr] ===
+$ # poll
+nw_fail_sec=24.1
+
+=== D3-10: Netwatch status AFTER outage [edge-rtr] ===
+$ /tool/netwatch/print detail
+0  ;;; Monitor-ISP-A
+   host=203.0.113.11 type=icmp interval=3s timeout=1s
+   up-script=/ip/route/set [find where comment="WAN1-Netwatch"] distance=1; 
+      :log info "NETWATCH: ISP-A UP -> restored primary"
+   down-script=/ip/route/set [find where comment="WAN1-Netwatch"] distance=10; 
+      :log warning "NETWATCH: ISP-A DOWN -> switched to ISP-B"
+   packet-interval=200ms packet-count=3 thr-loss-percent=85% status=down
+
+=== D3-11: Routes AFTER Netwatch failover (WAN1 dist=10, WAN2 As) [edge-rtr] ===
+$ /ip/route/print where dst-address=0.0.0.0/0
+Flags: A - ACTIVE; s - STATIC
+Columns: DST-ADDRESS, GATEWAY, ROUTING-TABLE, DISTANCE
+ #    DST-ADDRESS  GATEWAY     ROUTING-TABLE  DISTANCE
+;;; WAN1-Netwatch
+18  s 0.0.0.0/0    10.34.10.1  main                 10
+;;; WAN2-Netwatch
+19 As 0.0.0.0/0    10.34.20.1  main                  2
+
+=== D3-12: RouterOS log showing Netwatch warning [edge-rtr] ===
+$ /log/print where message~"NETWATCH"
+2026-12-31 13:28:05 system,info Netwatch config added by ssh-cmd:admin+ct@10.0.2.2 (*1 = /tool netwatch add comment=Monitor-ISP-A down-script="/ip/route/set [find where comment=\"WAN1-Netwatch\"] distance=10; :log warning \"NETWATCH: ISP-A DOWN -> switched to ISP-B\"" host=203.0.113.11 interval=3s packet-count=3 packet-interval=200ms thr-loss-percent=85% timeout=1s type=icmp up-script="/ip/route/set [find where comment=\"WAN1-Netwatch\"] distance=1; :log info \"NETWATCH: ISP-A UP -> restored primary\"")
+ 2026-12-31 13:28:08 script,info NETWATCH: ISP-A UP -> restored primary
+ 2026-12-31 13:28:39 script,warning NETWATCH: ISP-A DOWN -> switched to ISP-B
+
+=== D3-13: Internet app 198.51.100.10 ping via ISP-B [edge-rtr] ===
+$ /ping 198.51.100.10 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 198.51.100.10                              56  64 2ms130us  
+    1 198.51.100.10                              56  64 1ms926us  
+    2 198.51.100.10                              56  64 2ms27us   
+    sent=3 received=3 packet-loss=0% min-rtt=1ms926us avg-rtt=2ms27us 
+   max-rtt=2ms130us
+
+=== D3-14: Prove ISP-B served the traffic! [isp-b] ===
+$ /ip/firewall/filter/print stats where comment="ISP-B-APP-HITS"
+Columns: CHAIN, ACTION, BYTES, PACKETS
+# CHAIN  ACTION       BYTES  PACKETS
+;;; ISP-B-APP-HITS
+0 input  passthrough    168        3
+
+=== D3-15: Restore ISP-A upstream [isp-a] ===
+$ /ip/firewall/filter/disable [find where comment="sim-isp-a-outage"]
+
+
+=== D3-16: Netwatch failback elapsed seconds [edge-rtr] ===
+$ # poll
+nw_rec_sec=24.4
+
+=== D3-17: Netwatch status AFTER recovery [edge-rtr] ===
+$ /tool/netwatch/print detail
+0  ;;; Monitor-ISP-A
+   host=203.0.113.11 type=icmp interval=3s timeout=1s
+   up-script=/ip/route/set [find where comment="WAN1-Netwatch"] distance=1; 
+      :log info "NETWATCH: ISP-A UP -> restored primary"
+   down-script=/ip/route/set [find where comment="WAN1-Netwatch"] distance=10; 
+      :log warning "NETWATCH: ISP-A DOWN -> switched to ISP-B"
+   packet-interval=200ms packet-count=3 thr-loss-percent=85% status=up
+
+=== D3-18: Routes AFTER Netwatch failback (WAN1 dist=1 As) [edge-rtr] ===
+$ /ip/route/print where dst-address=0.0.0.0/0
+Flags: A - ACTIVE; s - STATIC
+Columns: DST-ADDRESS, GATEWAY, ROUTING-TABLE, DISTANCE
+ #    DST-ADDRESS  GATEWAY     ROUTING-TABLE  DISTANCE
+;;; WAN1-Netwatch
+18 As 0.0.0.0/0    10.34.10.1  main                  1
+;;; WAN2-Netwatch
+19  s 0.0.0.0/0    10.34.20.1  main                  2
+
+=== D3-19: RouterOS log showing Netwatch recovery [edge-rtr] ===
+$ /log/print where message~"NETWATCH"
+2026-12-31 13:28:05 system,info Netwatch config added by ssh-cmd:admin+ct@10.0.2.2 (*1 = /tool netwatch add comment=Monitor-ISP-A down-script="/ip/route/set [find where comment=\"WAN1-Netwatch\"] distance=10; :log warning \"NETWATCH: ISP-A DOWN -> switched to ISP-B\"" host=203.0.113.11 interval=3s packet-count=3 packet-interval=200ms thr-loss-percent=85% timeout=1s type=icmp up-script="/ip/route/set [find where comment=\"WAN1-Netwatch\"] distance=1; :log info \"NETWATCH: ISP-A UP -> restored primary\"")
+ 2026-12-31 13:28:08 script,info NETWATCH: ISP-A UP -> restored primary
+ 2026-12-31 13:28:39 script,warning NETWATCH: ISP-A DOWN -> switched to ISP-B
+ 2026-12-31 13:29:51 script,info NETWATCH: ISP-A UP -> restored primary

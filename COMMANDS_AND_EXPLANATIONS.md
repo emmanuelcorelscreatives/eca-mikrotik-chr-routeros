@@ -725,3 +725,74 @@ ping -c 2 127.0.0.1
 /ip/vrf/export
 /ip/route/export
 ```
+
+
+---
+
+## Lesson 34: Dual-WAN Failover with Recursive Routes & Netwatch (Stage 7)
+
+**Lab Topology (CHR 7.25.3):** `isp-a` (`10.34.10.1/30`, canary `203.0.113.1/32`, Netwatch probe `203.0.113.11/32`) <-> `edge-rtr` (`ether2: 10.34.10.2/30`, `ether3: 10.34.20.2/30`, `bridge-lan: 192.168.34.1/24`) <-> `isp-b` (`10.34.20.1/30`, canary `203.0.113.2/32`, shared target `198.51.100.10/32`).
+
+### 1. Failure-First: Why Naive `check-gateway=ping` Breaks During Upstream Brownouts
+
+```routeros
+# Naive floating static defaults (DO NOT rely on this alone in production):
+/ip/route/add dst-address=0.0.0.0/0 gateway=10.34.10.1 distance=1 check-gateway=ping comment="WAN1-Naive"
+/ip/route/add dst-address=0.0.0.0/0 gateway=10.34.20.1 distance=2 check-gateway=ping comment="WAN2-Naive"
+
+# Simulate upstream ISP-A outage on isp-a (10.34.10.1 stays UP & pingable):
+/ip/firewall/filter/enable [find where comment="sim-isp-a-outage"]
+
+# Proof on edge-rtr: local gateway still pings, WAN1 stays Active (As), real app blackholes (100% loss):
+/ping 10.34.10.1 count=3
+/ip/route/print where dst-address=0.0.0.0/0
+/ping 198.51.100.10 count=3
+```
+
+**Why it fails:** `check-gateway=ping` on a direct gateway only tests the first hop (`10.34.10.1`). When your ISP's upstream core fails while your local CPE/modem remains powered on, RouterOS keeps `WAN1-Naive` active (`As`) and never fails over to `WAN2-Naive`.
+
+### 2. Script-Free Recursive Failover (`scope=10` & `target-scope=11`)
+
+```routeros
+# Clear naive routes first:
+/ip/route/remove [find where static]
+
+# Layer 2 — Pin upstream /32 canary IPs directly to each ISP (scope=10, target-scope=10):
+/ip/route/add dst-address=203.0.113.1/32 gateway=10.34.10.1 scope=10 target-scope=10 comment="Canary-ISP-A"
+/ip/route/add dst-address=203.0.113.2/32 gateway=10.34.20.1 scope=10 target-scope=10 comment="Canary-ISP-B"
+
+# Layer 3 — Recursive default routes (target-scope=11 >= canary scope=10):
+/ip/route/add dst-address=0.0.0.0/0 gateway=203.0.113.1 distance=1 check-gateway=ping target-scope=11 comment="WAN1-Recursive"
+/ip/route/add dst-address=0.0.0.0/0 gateway=203.0.113.2 distance=2 check-gateway=ping target-scope=11 comment="WAN2-Recursive"
+
+# Verify recursive immediate-gw resolution:
+/ip/route/print detail where static
+```
+
+**How it works:** In RouterOS v7, a recursive route resolves through any route whose `scope <= target-scope`. Setting the pinned canary routes to `scope=10 target-scope=10` lets them resolve via connected WAN subnets (`scope=10`), while `target-scope=11` on the `0.0.0.0/0` routes resolves `immediate-gw=10.34.10.1%ether2`. When `203.0.113.1` stops answering two 10-second pings, `WAN1-Recursive` flips to `Is` (Inactive Static) and `WAN2-Recursive` (`distance=2`) automatically becomes `As`.
+
+### 3. RouterOS v7 Netwatch (`type=icmp`) + Anti-Flap Blackhole Guard
+
+```routeros
+# Clean routes and add WAN1/WAN2 defaults:
+/ip/route/remove [find where static]
+/ip/route/add dst-address=0.0.0.0/0 gateway=10.34.10.1 distance=1 comment="WAN1-Netwatch"
+/ip/route/add dst-address=0.0.0.0/0 gateway=10.34.20.1 distance=2 comment="WAN2-Netwatch"
+
+# Pin Netwatch probe host via ISP-A + mandatory distance=254 blackhole anti-leak route:
+/ip/route/add dst-address=203.0.113.11/32 gateway=10.34.10.1 distance=1 comment="NW-Probe-ISP-A"
+/ip/route/add dst-address=203.0.113.11/32 blackhole distance=254 comment="NW-Probe-Anti-Leak"
+
+# Add RouterOS v7 Netwatch type=icmp monitor with loss threshold & automated scripts:
+/tool/netwatch/add type=icmp host=203.0.113.11 interval=3s timeout=1s packet-count=3 packet-interval=200ms thr-loss-percent=85% \
+  down-script={/ip/route/set [find where comment="WAN1-Netwatch"] distance=10; :log warning "NETWATCH: ISP-A DOWN -> switched to ISP-B"} \
+  up-script={/ip/route/set [find where comment="WAN1-Netwatch"] distance=1; :log info "NETWATCH: ISP-A UP -> restored primary"} \
+  comment="Monitor-ISP-A"
+
+# Verify Netwatch state, active route & logs:
+/tool/netwatch/print detail
+/ip/route/print where dst-address=0.0.0.0/0
+/log/print where message~"NETWATCH"
+```
+
+**Why the `distance=254` blackhole is mandatory:** If `ether2` goes down physically, `NW-Probe-ISP-A` becomes inactive. Without the `distance=254` blackhole fallback, the Netwatch ICMP probe would fall through to `WAN2-Netwatch` (`0.0.0.0/0`), receive replies via ISP-B, falsely declare ISP-A `up`, and trigger infinite route flapping.
