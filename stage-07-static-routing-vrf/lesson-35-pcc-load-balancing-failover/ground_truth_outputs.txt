@@ -1,0 +1,267 @@
+
+==================== VERSION ====================
+[edge-rtr] /system/resource/print
+uptime: 43s                                       
+                  version: 7.25.3                                    
+               build-time: 2026-12-07 12:09:26                       
+          minimum-version: 7.1                                       
+              free-memory: 45.4MiB                                   
+             total-memory: 256.0MiB                                  
+                      cpu: QEMU                                      
+                cpu-count: 1                                         
+            cpu-frequency: 2400MHz                                   
+                 cpu-load: 10%                                       
+           free-hdd-space: 69.1MiB                                   
+          total-hdd-space: 89.2MiB                                   
+  write-sect-since-reboot: 1984                                      
+         write-sect-total: 1984                                      
+        architecture-name: x86_64                                    
+               board-name: CHR QEMU Standard PC (i440FX + PIIX, 1996)
+                 platform: MikroTik
+
+==================== BASE ADDRESSES edge-rtr ====================
+[edge-rtr] /ip/address/print
+Flags: D - DYNAMIC
+Columns: ADDRESS, NETWORK, INTERFACE, VRF
+#   ADDRESS          NETWORK       INTERFACE  VRF 
+0 D 10.0.2.15/24     10.0.2.0      ether1     main
+;;; WAN1-ISP-A
+1   10.35.10.2/30    10.35.10.0    ether2     main
+;;; WAN2-ISP-B
+2   10.35.20.2/30    10.35.20.0    ether3     main
+;;; Office-LAN-GW
+3   192.168.35.1/24  192.168.35.0  ether4     main
+
+==================== ISP-B VRF CLIENT SIM ====================
+[isp-b] /ip/vrf/print
+Flags: * - BUILTIN
+0   ;;; Isolated-Office-LAN-Clients
+    name="vrf-lan-sim" interfaces=ether3
+ 
+1 * name="main" interfaces=all
+
+==================== D1-NAIVE-FASTTRACK LAN FLOWS ====================
+192.168.35.10 -> 198.51.100.10:     sent=2 received=2 packet-loss=0% min-rtt=9ms192us avg-rtt=13ms574us 
+192.168.35.10 -> 198.51.100.20:     sent=2 received=2 packet-loss=0% min-rtt=2ms602us avg-rtt=3ms120us 
+192.168.35.11 -> 198.51.100.10:     sent=2 received=2 packet-loss=0% min-rtt=2ms629us avg-rtt=2ms987us 
+192.168.35.11 -> 198.51.100.30:     sent=2 received=2 packet-loss=0% min-rtt=2ms469us avg-rtt=2ms674us 
+192.168.35.12 -> 198.51.100.20:     sent=2 received=2 packet-loss=0% min-rtt=3ms697us avg-rtt=7ms607us 
+192.168.35.12 -> 198.51.100.40:     sent=2 received=2 packet-loss=0% min-rtt=2ms317us avg-rtt=2ms446us 
+192.168.35.13 -> 198.51.100.30:     sent=2 received=2 packet-loss=0% min-rtt=2ms346us avg-rtt=2ms469us 
+192.168.35.13 -> 198.51.100.40:     sent=2 received=2 packet-loss=0% min-rtt=2ms960us avg-rtt=3ms11us 
+
+==================== D1 FASTTRACK STATS (NAIVE) ====================
+[edge-rtr] /ip/firewall/filter/print stats
+Flags: D - DYNAMIC
+Columns: CHAIN, ACTION, BYTES, PACKETS
+#   CHAIN    ACTION                BYTES  PACKETS
+;;; special dummy rule to show fasttrack counters
+0 D forward  passthrough               0        0
+;;; NAIVE-FASTTRACK-TRAP
+1   forward  fasttrack-connection  1 344       24
+;;; Accept-Est-Rel
+2   forward  accept                  952       17
+
+==================== D1 ISP-A HITS (NAIVE FASTTRACK) ====================
+[isp-a] /ip/firewall/filter/print stats where comment="ISP-A-PCC-HITS"
+Columns: CHAIN, ACTION, BYTES, PACKETS
+# CHAIN  ACTION       BYTES  PACKETS
+;;; ISP-A-PCC-HITS
+0 input  passthrough    560       10
+
+==================== D1 ISP-B HITS (NAIVE FASTTRACK) ====================
+[isp-b] /ip/firewall/filter/print stats where comment="ISP-B-PCC-HITS"
+Columns: CHAIN, ACTION, BYTES, PACKETS
+# CHAIN  ACTION       BYTES  PACKETS
+;;; ISP-B-PCC-HITS
+0 input  passthrough    336        6
+
+==================== D2-PCC-CLEAN LAN FLOWS ====================
+192.168.35.10 -> 198.51.100.10:     sent=2 received=2 packet-loss=0% min-rtt=2ms294us avg-rtt=2ms444us 
+192.168.35.10 -> 198.51.100.20:     sent=2 received=2 packet-loss=0% min-rtt=1ms913us avg-rtt=2ms624us 
+192.168.35.11 -> 198.51.100.10:     sent=2 received=2 packet-loss=0% min-rtt=2ms790us avg-rtt=2ms821us 
+192.168.35.11 -> 198.51.100.30:     sent=2 received=2 packet-loss=0% min-rtt=2ms772us avg-rtt=3ms337us 
+192.168.35.12 -> 198.51.100.20:     sent=2 received=2 packet-loss=0% min-rtt=2ms542us avg-rtt=2ms792us 
+192.168.35.12 -> 198.51.100.40:     sent=2 received=2 packet-loss=0% min-rtt=2ms457us avg-rtt=2ms711us 
+192.168.35.13 -> 198.51.100.30:     sent=2 received=2 packet-loss=0% min-rtt=2ms253us avg-rtt=2ms302us 
+192.168.35.13 -> 198.51.100.40:     sent=2 received=2 packet-loss=0% min-rtt=2ms405us avg-rtt=2ms605us 
+
+==================== D2 ROUTING TABLES ====================
+[edge-rtr] /routing/table/print
+Flags: D - DYNAMIC
+0  D name="main" fib
+ 
+1    name="to-isp-a" fib
+ 
+2    name="to-isp-b" fib
+
+==================== D2 MANGLE STATS (PCC SPLIT) ====================
+[edge-rtr] /ip/firewall/mangle/print stats
+Flags: D - DYNAMIC
+Columns: CHAIN, ACTION, BYTES, PACKETS
+ #   CHAIN        ACTION           BYTES  PACKETS
+;;; special dummy rule to show fasttrack counters
+ 0 D prerouting   passthrough          0        0
+;;; special dummy rule to show fasttrack counters
+ 1 D forward      passthrough          0        0
+;;; special dummy rule to show fasttrack counters
+ 2 D postrouting  passthrough          0        0
+;;; Accept-WAN1-Subnet
+ 3   prerouting   accept               0        0
+;;; Accept-WAN2-Subnet
+ 4   prerouting   accept               0        0
+;;; In-WAN1-Sticky
+ 5   prerouting   mark-connection      0        0
+;;; In-WAN2-Sticky
+ 6   prerouting   mark-connection      0        0
+;;; PCC-2-0-To-ISP-A
+ 7   prerouting   mark-connection    448        8
+;;; PCC-2-1-To-ISP-B
+ 8   prerouting   mark-connection    392        7
+;;; Route-To-ISP-A
+ 9   prerouting   mark-routing       896       16
+;;; Route-To-ISP-B
+10   prerouting   mark-routing       784       14
+;;; Out-To-ISP-A
+11   output       mark-routing         0        0
+;;; Out-To-ISP-B
+12   output       mark-routing         0        0
+
+==================== D2 ISP-A HITS (BALANCED) ====================
+[isp-a] /ip/firewall/filter/print stats where comment="ISP-A-PCC-HITS"
+Columns: CHAIN, ACTION, BYTES, PACKETS
+# CHAIN  ACTION       BYTES  PACKETS
+;;; ISP-A-PCC-HITS
+0 input  passthrough    448        8
+
+==================== D2 ISP-B HITS (BALANCED) ====================
+[isp-b] /ip/firewall/filter/print stats where comment="ISP-B-PCC-HITS"
+Columns: CHAIN, ACTION, BYTES, PACKETS
+# CHAIN  ACTION       BYTES  PACKETS
+;;; ISP-B-PCC-HITS
+0 input  passthrough    448        8
+
+==================== D2 STATIC ROUTES (BOTH UP) ====================
+[edge-rtr] /ip/route/print where static
+Flags: A - ACTIVE; s - STATIC
+Columns: DST-ADDRESS, GATEWAY, ROUTING-TABLE, DISTANCE
+#    DST-ADDRESS     GATEWAY      ROUTING-TABLE  DISTANCE
+;;; Main-Primary-ISP-A
+0 As 0.0.0.0/0       203.0.113.1  main                  1
+;;; Main-Backup-ISP-B
+1  s 0.0.0.0/0       203.0.113.2  main                  2
+;;; Canary-ISP-A
+2 As 203.0.113.1/32  10.35.10.1   main                  1
+;;; Canary-ISP-B
+3 As 203.0.113.2/32  10.35.20.1   main                  1
+;;; PCC-A-Primary
+4 As 0.0.0.0/0       203.0.113.1  to-isp-a              1
+;;; PCC-A-Failover-To-B
+5  s 0.0.0.0/0       203.0.113.2  to-isp-a              2
+;;; PCC-B-Primary
+6 As 0.0.0.0/0       203.0.113.2  to-isp-b              1
+;;; PCC-B-Failover-To-A
+7  s 0.0.0.0/0       203.0.113.1  to-isp-b              2
+
+==================== D3 FAILOVER CONVERGENCE ====================
+PCC-A-Failover-To-B became Active in 25.8s
+
+==================== D3 ROUTES DURING ISP-A OUTAGE ====================
+[edge-rtr] /ip/route/print where static
+Flags: I - INACTIVE, A - ACTIVE; s - STATIC
+Columns: DST-ADDRESS, GATEWAY, ROUTING-TABLE, DISTANCE
+#    DST-ADDRESS     GATEWAY      ROUTING-TABLE  DISTANCE
+;;; Main-Primary-ISP-A
+0 Is 0.0.0.0/0       203.0.113.1  main                  1
+;;; Main-Backup-ISP-B
+1 As 0.0.0.0/0       203.0.113.2  main                  2
+;;; Canary-ISP-A
+2 As 203.0.113.1/32  10.35.10.1   main                  1
+;;; Canary-ISP-B
+3 As 203.0.113.2/32  10.35.20.1   main                  1
+;;; PCC-A-Primary
+4 Is 0.0.0.0/0       203.0.113.1  to-isp-a              1
+;;; PCC-A-Failover-To-B
+5 As 0.0.0.0/0       203.0.113.2  to-isp-a              2
+;;; PCC-B-Primary
+6 As 0.0.0.0/0       203.0.113.2  to-isp-b              1
+;;; PCC-B-Failover-To-A
+7 Is 0.0.0.0/0       203.0.113.1  to-isp-b              2
+
+==================== D3-DURING-OUTAGE LAN FLOWS ====================
+192.168.35.10 -> 198.51.100.10:     sent=2 received=2 packet-loss=0% min-rtt=2ms791us avg-rtt=2ms818us 
+192.168.35.10 -> 198.51.100.20:     sent=2 received=2 packet-loss=0% min-rtt=2ms377us avg-rtt=2ms645us 
+192.168.35.11 -> 198.51.100.10:     sent=2 received=2 packet-loss=0% min-rtt=2ms408us avg-rtt=2ms507us 
+192.168.35.11 -> 198.51.100.30:     sent=2 received=2 packet-loss=0% min-rtt=2ms585us avg-rtt=2ms653us 
+192.168.35.12 -> 198.51.100.20:     sent=2 received=2 packet-loss=0% min-rtt=1ms882us avg-rtt=2ms240us 
+192.168.35.12 -> 198.51.100.40:     sent=2 received=2 packet-loss=0% min-rtt=1ms918us avg-rtt=2ms228us 
+192.168.35.13 -> 198.51.100.30:     sent=2 received=2 packet-loss=0% min-rtt=1ms881us avg-rtt=2ms51us 
+192.168.35.13 -> 198.51.100.40:     sent=2 received=2 packet-loss=0% min-rtt=2ms701us avg-rtt=3ms676us 
+
+==================== D3 ISP-A HITS (DURING OUTAGE) ====================
+[isp-a] /ip/firewall/filter/print stats where comment="ISP-A-PCC-HITS"
+Columns: CHAIN, ACTION, BYTES, PACKETS
+# CHAIN  ACTION       BYTES  PACKETS
+;;; ISP-A-PCC-HITS
+0 input  passthrough      0        0
+
+==================== D3 ISP-B HITS (ALL TRAFFIC ON ISP-B) ====================
+[isp-b] /ip/firewall/filter/print stats where comment="ISP-B-PCC-HITS"
+Columns: CHAIN, ACTION, BYTES, PACKETS
+# CHAIN  ACTION       BYTES  PACKETS
+;;; ISP-B-PCC-HITS
+0 input  passthrough    896       16
+
+==================== D3 RECOVERY CONVERGENCE ====================
+PCC-A-Primary recovered in 7.8s
+
+==================== D3-AFTER-RECOVERY LAN FLOWS ====================
+192.168.35.10 -> 198.51.100.10:     sent=2 received=2 packet-loss=0% min-rtt=1ms895us avg-rtt=2ms582us 
+192.168.35.10 -> 198.51.100.20:     sent=2 received=2 packet-loss=0% min-rtt=2ms397us avg-rtt=2ms465us 
+192.168.35.11 -> 198.51.100.10:     sent=2 received=2 packet-loss=0% min-rtt=2ms554us avg-rtt=2ms793us 
+192.168.35.11 -> 198.51.100.30:     sent=2 received=2 packet-loss=0% min-rtt=3ms72us avg-rtt=3ms177us 
+192.168.35.12 -> 198.51.100.20:     sent=2 received=2 packet-loss=0% min-rtt=2ms549us avg-rtt=2ms659us 
+192.168.35.12 -> 198.51.100.40:     sent=2 received=2 packet-loss=0% min-rtt=1ms933us avg-rtt=2ms114us 
+192.168.35.13 -> 198.51.100.30:     sent=2 received=2 packet-loss=0% min-rtt=1ms819us avg-rtt=2ms103us 
+192.168.35.13 -> 198.51.100.40:     sent=2 received=2 packet-loss=0% min-rtt=2ms506us avg-rtt=2ms520us 
+
+==================== D3 ROUTES AFTER RECOVERY ====================
+[edge-rtr] /ip/route/print where static
+Flags: A - ACTIVE; s - STATIC
+Columns: DST-ADDRESS, GATEWAY, ROUTING-TABLE, DISTANCE
+#    DST-ADDRESS     GATEWAY      ROUTING-TABLE  DISTANCE
+;;; Main-Primary-ISP-A
+0 As 0.0.0.0/0       203.0.113.1  main                  1
+;;; Main-Backup-ISP-B
+1  s 0.0.0.0/0       203.0.113.2  main                  2
+;;; Canary-ISP-A
+2 As 203.0.113.1/32  10.35.10.1   main                  1
+;;; Canary-ISP-B
+3 As 203.0.113.2/32  10.35.20.1   main                  1
+;;; PCC-A-Primary
+4 As 0.0.0.0/0       203.0.113.1  to-isp-a              1
+;;; PCC-A-Failover-To-B
+5  s 0.0.0.0/0       203.0.113.2  to-isp-a              2
+;;; PCC-B-Primary
+6 As 0.0.0.0/0       203.0.113.2  to-isp-b              1
+;;; PCC-B-Failover-To-A
+7  s 0.0.0.0/0       203.0.113.1  to-isp-b              2
+
+==================== D3 ISP-A HITS (RECOVERED) ====================
+[isp-a] /ip/firewall/filter/print stats where comment="ISP-A-PCC-HITS"
+Columns: CHAIN, ACTION, BYTES, PACKETS
+# CHAIN  ACTION       BYTES  PACKETS
+;;; ISP-A-PCC-HITS
+0 input  passthrough    504        9
+
+==================== D3 ISP-B HITS (RECOVERED) ====================
+[isp-b] /ip/firewall/filter/print stats where comment="ISP-B-PCC-HITS"
+Columns: CHAIN, ACTION, BYTES, PACKETS
+# CHAIN  ACTION       BYTES  PACKETS
+;;; ISP-B-PCC-HITS
+0 input  passthrough    448        8
+
+==================== EXPORT ====================
+Columns: NAME, TYPE, SIZE, LAST-MODIFIED
+# NAME                   TYPE    SIZE  LAST-MODIFIED      
+0 edge_rtr_lesson35.rsc  script  4133  2026-12-31 17:12:14

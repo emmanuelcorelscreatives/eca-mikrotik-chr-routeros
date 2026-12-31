@@ -54,5 +54,8 @@ Official hands-on lab repository for **MikroTik CHR & RouterOS: From Basics to A
   - `lesson-33-vrf-isolated-routing-route-leaking/` — Lesson 33 3-node CHR 7.25.3 lab (`cust-a`, `pe-rtr`, `cust-b`): overlapping `192.168.100.0/24` ECMP collision in `main`, `/ip/vrf/add` auto-FIB tables, `@vrf` gateway resolution, symmetric cross-VRF route leaking (`10.33.200.0/24`), and dedicated `vrf-mgmt` + `/ip/service` VRF audit (`pe_rtr_lesson33.rsc`, `lablib33.py`, `run_gt33.py`, `Lesson_33_Cheat_Sheet.pdf`)
 
   - `lesson-34-dual-wan-failover-recursive-netwatch/` — Lesson 34 3-node CHR 7.25.3 lab (`isp-a`, `edge-rtr`, `isp-b`): failure-first naive `check-gateway=ping` upstream brownout trap, script-free recursive failover (`scope=10`, `target-scope=11`), RouterOS v7 Netwatch `type=icmp` with `thr-loss-percent=85%`, custom up/down scripts, and `distance=254` blackhole anti-leak guard (`edge_rtr_lesson34.rsc`, `lablib34.py`, `run_gt34.py`, `Lesson_34_Cheat_Sheet.pdf`)
+- `stage-07-static-routing-vrf/lesson-35-pcc-load-balancing-failover/` — Lesson 35 (Stage 7 Finale): PCC Load Balancing & Failover (`edge_rtr_lesson35.rsc`, `lablib35.py`, `run_gt35.py`, `Lesson_35_Cheat_Sheet.pdf`)
+- `stage-07-static-routing-vrf/challenge/` & `solution/` — Stage 7 Finale Challenge (broken multi-WAN PCC router) + verified solution
+- `stage-07-static-routing-vrf/stage07_static_routing_vrf_pcc_cheatsheet.pdf` — 1-page Stage 7 Quick-Reference Cheat Sheet PDF
 
 *(Additional lessons and stages are added serially as the course progresses.)*
