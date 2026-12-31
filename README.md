@@ -51,4 +51,6 @@ Official hands-on lab repository for **MikroTik CHR & RouterOS: From Basics to A
 
   - `lesson-32-routing-tables-rules-pbr/` — Lesson 32 3-node CHR 7.25.3 lab (`gw-a`, `core-rtr`, `gw-b`): RouterOS v7 `/routing/table` `fib` flag, source-based `/routing/rule` PBR, internal-subnet rule-order fix, `lookup` vs `lookup-only-in-table` failover/isolation, 2-step `/ip/firewall/mangle` PBR, and FastTrack `connection-mark=no-mark` guard (`core_rtr_lesson32.rsc`, `lablib32.py`, `run_gt32.py`)
 
+  - `lesson-33-vrf-isolated-routing-route-leaking/` — Lesson 33 3-node CHR 7.25.3 lab (`cust-a`, `pe-rtr`, `cust-b`): overlapping `192.168.100.0/24` ECMP collision in `main`, `/ip/vrf/add` auto-FIB tables, `@vrf` gateway resolution, symmetric cross-VRF route leaking (`10.33.200.0/24`), and dedicated `vrf-mgmt` + `/ip/service` VRF audit (`pe_rtr_lesson33.rsc`, `lablib33.py`, `run_gt33.py`, `Lesson_33_Cheat_Sheet.pdf`)
+
 *(Additional lessons and stages are added serially as the course progresses.)*

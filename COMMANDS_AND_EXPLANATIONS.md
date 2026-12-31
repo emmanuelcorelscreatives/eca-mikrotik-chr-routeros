@@ -647,3 +647,81 @@ ping -c 2 127.0.0.1
 /ip/firewall/filter/add chain=forward connection-state=established,related action=accept comment="Accept-Established-Including-PBR"
 /ip/firewall/filter/print
 ```
+
+
+---
+
+## Lesson 33 — VRF on RouterOS v7: Isolated Routing Tables, Route Leaking & Management VRF
+
+**Stage 7 — Static Routing, VRF, Policy Routing & Multi-WAN Resilience**
+**Lab Topology:** 3-node CHR 7.25.3 (`cust-a` 10.33.12.2/30 with `192.168.100.1/24` <-> `pe-rtr` <-> `cust-b` 10.33.13.2/30 with overlapping `192.168.100.1/24` + shared service `10.33.200.1/24`, plus `pe-rtr` `bridge-oob 10.33.250.1/24`).
+
+### 1. Failure-First: Overlapping Subnets Collide in `main`
+
+```routeros
+# All interfaces start in VRF=main (zero cross-tenant isolation):
+/ip/address/print
+# On cust-a, pinging cust-b transit 10.33.13.2 succeeds (cross-tenant leak!)
+# Adding both tenants' identical 192.168.100.0/24 in main creates an ECMP collision (As+):
+/ip/route/add dst-address=192.168.100.0/24 gateway=10.33.12.2 comment="Tenant-A-in-main"
+/ip/route/add dst-address=192.168.100.0/24 gateway=10.33.13.2 comment="Tenant-B-in-main"
+/ip/route/print where dst-address=192.168.100.0/24
+```
+
+**Why it fails:** In `main`, two equal-distance static routes to `192.168.100.0/24` merge into ECMP (`As+`). RouterOS hashes flows across two completely different tenants.
+
+### 2. Creating Isolated VRFs & `@vrf` Static Routes
+
+```routeros
+# Remove conflicting main routes:
+/ip/route/remove [find where static]
+
+# Create isolated VRFs (RouterOS v7 automatically creates matching D fib routing tables!):
+/ip/vrf/add name=vrf-alpha interfaces=ether2 comment="Tenant-A-VRF"
+/ip/vrf/add name=vrf-beta interfaces=ether3 comment="Tenant-B-VRF"
+/ip/vrf/print
+/routing/table/print
+/ip/route/print
+
+# Route identical overlapping 192.168.100.0/24 subnets cleanly with @vrf gateway syntax:
+/ip/route/add dst-address=192.168.100.0/24 gateway=10.33.12.2@vrf-alpha routing-table=vrf-alpha comment="Tenant-A-LAN"
+/ip/route/add dst-address=192.168.100.0/24 gateway=10.33.13.2@vrf-beta routing-table=vrf-beta comment="Tenant-B-LAN"
+
+# Verify independently from pe-rtr using vrf= parameter:
+/ping 192.168.100.1 vrf=vrf-alpha count=3
+/ping 192.168.100.1 vrf=vrf-beta count=3
+```
+
+**How it works:** Appending `@vrf-alpha` tells RouterOS v7 to resolve the next-hop gateway inside `vrf-alpha` instead of `main`. Connected routes automatically migrate out of `main` into each interface's VRF, sealing cross-tenant traffic (`net unreachable`).
+
+### 3. Controlled Symmetric Cross-VRF Route Leaking
+
+```routeros
+# 1. Home route for shared service in vrf-beta:
+/ip/route/add dst-address=10.33.200.0/24 gateway=10.33.13.2@vrf-beta routing-table=vrf-beta comment="Shared-Svc-in-Beta"
+
+# 2. Forward leak into vrf-alpha (alone, this causes asymmetric TIMEOUT because replies drop in vrf-beta!):
+/ip/route/add dst-address=10.33.200.0/24 gateway=10.33.13.2@vrf-beta routing-table=vrf-alpha comment="Leak-Shared-to-Alpha"
+
+# 3. Symmetric return leak into vrf-beta (completes round-trip while keeping 192.168.100.0/24 isolated):
+/ip/route/add dst-address=10.33.12.0/30 gateway=ether2@vrf-alpha routing-table=vrf-beta comment="Leak-Return-to-Alpha"
+/ip/route/print where routing-table=vrf-alpha || routing-table=vrf-beta
+```
+
+### 4. Dedicated Management VRF & VRF-Aware Services/Tools
+
+```routeros
+# Bind out-of-band management interface to vrf-mgmt:
+/ip/vrf/add name=vrf-mgmt interfaces=bridge-oob comment="OOB-Management-VRF"
+/ip/route/print where routing-table=vrf-mgmt
+
+# Audit the VRF column on management daemons (all default to main until explicitly bound!):
+/ip/service/print
+# Production rule: enable Safe Mode BEFORE binding /ip/service ssh/winbox vrf=vrf-mgmt and moving mgmt interface!
+
+# VRF-aware diagnostics & clean export:
+/tool/traceroute 192.168.100.1 vrf=vrf-alpha count=1 max-hops=3
+/tool/traceroute 10.33.200.1 vrf=vrf-beta count=1 max-hops=3
+/ip/vrf/export
+/ip/route/export
+```

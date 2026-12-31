@@ -1,0 +1,323 @@
+=== D1.1 Base interfaces & addresses [pe-rtr] ===
+$ /ip/address/print
+Flags: D - DYNAMIC
+Columns: ADDRESS, NETWORK, INTERFACE, VRF
+#   ADDRESS         NETWORK      INTERFACE   VRF 
+0 D 10.0.2.15/24    10.0.2.0     ether1      main
+;;; PE-to-Tenant-A
+1   10.33.12.1/30   10.33.12.0   ether2      main
+;;; PE-to-Tenant-B
+2   10.33.13.1/30   10.33.13.0   ether3      main
+;;; OOB-Management
+3   10.33.250.1/24  10.33.250.0  bridge-oob  main
+
+=== D1.2 Cross-tenant leak in main (cust-a pings cust-b transit) [cust-a] ===
+$ /ping 10.33.13.2 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 10.33.13.2                                 56  63 582ms512us
+    1 10.33.13.2                                 56  63 780ms328us
+    2 10.33.13.2                                 56  63 2ms331us  
+    sent=3 received=3 packet-loss=0% min-rtt=2ms331us avg-rtt=455ms57us 
+   max-rtt=780ms328us
+
+=== D1.3 Add Tenant A 192.168.100.0/24 in main [pe-rtr] ===
+$ /ip/route/add dst-address=192.168.100.0/24 gateway=10.33.12.2 comment="Tenant-A-in-main"
+
+
+=== D1.4 Add Tenant B 192.168.100.0/24 in main (COLLISION!) [pe-rtr] ===
+$ /ip/route/add dst-address=192.168.100.0/24 gateway=10.33.13.2 comment="Tenant-B-in-main"
+
+
+=== D1.5 Main table ECMP collision [pe-rtr] ===
+$ /ip/route/print where dst-address=192.168.100.0/24
+Flags: A - ACTIVE; s - STATIC; + - ECMP
+Columns: DST-ADDRESS, GATEWAY, ROUTING-TABLE, DISTANCE
+#     DST-ADDRESS       GATEWAY     ROUTING-TABLE  DISTANCE
+;;; Tenant-A-in-main
+5 As+ 192.168.100.0/24  10.33.12.2  main                  1
+;;; Tenant-B-in-main
+6 As+ 192.168.100.0/24  10.33.13.2  main                  1
+
+=== D1.6 Ping 192.168.100.1 from pe-rtr main [pe-rtr] ===
+$ /ping 192.168.100.1 count=4
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 192.168.100.1                              56  64 1ms503us  
+    1 192.168.100.1                              56  64 1ms854us  
+    2 192.168.100.1                              56  64 2ms322us  
+    3 192.168.100.1                              56  64 1ms692us  
+    sent=4 received=4 packet-loss=0% min-rtt=1ms503us avg-rtt=1ms842us 
+   max-rtt=2ms322us
+
+=== D1.7 Check Tenant A hits [cust-a] ===
+$ /ip/firewall/filter/print stats where comment=TENANT-A-LAN-HITS
+Columns: CHAIN, ACTION, BYTES, PACKETS
+# CHAIN  ACTION       BYTES  PACKETS
+;;; TENANT-A-LAN-HITS
+0 input  passthrough    252        5
+
+=== D1.8 Check Tenant B hits [cust-b] ===
+$ /ip/firewall/filter/print stats where comment=TENANT-B-LAN-HITS
+Columns: CHAIN, ACTION, BYTES, PACKETS
+# CHAIN  ACTION       BYTES  PACKETS
+;;; TENANT-B-LAN-HITS
+0 input  passthrough      0        0
+
+=== D2.1 Remove conflicting main routes [pe-rtr] ===
+$ /ip/route/remove [find where static]
+
+
+=== D2.2 Create vrf-alpha bound to ether2 [pe-rtr] ===
+$ /ip/vrf/add name=vrf-alpha interfaces=ether2 comment="Tenant-A-VRF"
+
+
+=== D2.3 Create vrf-beta bound to ether3 [pe-rtr] ===
+$ /ip/vrf/add name=vrf-beta interfaces=ether3 comment="Tenant-B-VRF"
+
+
+=== D2.4 Inspect /ip/vrf/print [pe-rtr] ===
+$ /ip/vrf/print
+Flags: * - BUILTIN
+0   ;;; Tenant-B-VRF
+    name="vrf-beta" interfaces=ether3
+ 
+1   ;;; Tenant-A-VRF
+    name="vrf-alpha" interfaces=ether2
+ 
+2 * name="main" interfaces=all
+
+=== D2.5 Auto-created FIB tables in /routing/table/print [pe-rtr] ===
+$ /routing/table/print
+Flags: D - DYNAMIC
+0  D name="main" fib
+ 
+1  D name="vrf-alpha" fib
+ 
+2  D name="vrf-beta" fib
+
+=== D2.6 Connected routes moved into VRFs [pe-rtr] ===
+$ /ip/route/print
+Flags: D - DYNAMIC; A - ACTIVE; c - CONNECT, d - DHCP
+Columns: DST-ADDRESS, GATEWAY, ROUTING-TABLE, DISTANCE
+    DST-ADDRESS     GATEWAY           ROUTING-TABLE  DISTANCE
+DAd 0.0.0.0/0       10.0.2.2          main                250
+DAc 10.0.2.0/24     ether1            main                  0
+DAc 10.33.250.0/24  bridge-oob        main                  0
+DAc 10.33.12.0/30   ether2@vrf-alpha  vrf-alpha             0
+DAc 10.33.13.0/30   ether3@vrf-beta   vrf-beta              0
+
+=== D2.7 Add overlapping 192.168.100.0/24 in vrf-alpha [pe-rtr] ===
+$ /ip/route/add dst-address=192.168.100.0/24 gateway=10.33.12.2@vrf-alpha routing-table=vrf-alpha comment="Tenant-A-LAN"
+
+
+=== D2.8 Add overlapping 192.168.100.0/24 in vrf-beta [pe-rtr] ===
+$ /ip/route/add dst-address=192.168.100.0/24 gateway=10.33.13.2@vrf-beta routing-table=vrf-beta comment="Tenant-B-LAN"
+
+
+=== D2.9 Verify both VRF routes cleanly separated [pe-rtr] ===
+$ /ip/route/print where dst-address=192.168.100.0/24
+Flags: A - ACTIVE; s - STATIC
+Columns: DST-ADDRESS, GATEWAY, ROUTING-TABLE, DISTANCE
+#    DST-ADDRESS       GATEWAY               ROUTING-TABLE  DISTANCE
+;;; Tenant-A-LAN
+0 As 192.168.100.0/24  10.33.12.2@vrf-alpha  vrf-alpha             1
+;;; Tenant-B-LAN
+1 As 192.168.100.0/24  10.33.13.2@vrf-beta   vrf-beta              1
+
+=== D2.10 Ping 192.168.100.1 in vrf-alpha [pe-rtr] ===
+$ /ping 192.168.100.1 vrf=vrf-alpha count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 192.168.100.1                              56  64 56ms894us 
+    1 192.168.100.1                              56  64 165ms593us
+    2 192.168.100.1                              56  64 1ms716us  
+    sent=3 received=3 packet-loss=0% min-rtt=1ms716us avg-rtt=74ms734us 
+   max-rtt=165ms593us
+
+=== D2.11 Ping 192.168.100.1 in vrf-beta [pe-rtr] ===
+$ /ping 192.168.100.1 vrf=vrf-beta count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 192.168.100.1                              56  64 176ms734us
+    1 192.168.100.1                              56  64 1ms652us  
+    2 192.168.100.1                              56  64 1ms827us  
+    sent=3 received=3 packet-loss=0% min-rtt=1ms652us avg-rtt=60ms71us 
+   max-rtt=176ms734us
+
+=== D2.12 Verify Tenant A hits (should be 3) [cust-a] ===
+$ /ip/firewall/filter/print stats where comment=TENANT-A-LAN-HITS
+Columns: CHAIN, ACTION, BYTES, PACKETS
+# CHAIN  ACTION       BYTES  PACKETS
+;;; TENANT-A-LAN-HITS
+0 input  passthrough    168        3
+
+=== D2.13 Verify Tenant B hits (should be 3) [cust-b] ===
+$ /ip/firewall/filter/print stats where comment=TENANT-B-LAN-HITS
+Columns: CHAIN, ACTION, BYTES, PACKETS
+# CHAIN  ACTION       BYTES  PACKETS
+;;; TENANT-B-LAN-HITS
+0 input  passthrough    168        3
+
+=== D2.14 Prove isolation: cust-a can NO LONGER ping cust-b 10.33.13.2 [cust-a] ===
+$ /ping 10.33.13.2 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 10.33.12.1                                 84  64 1ms678us   net unrea...
+    1 10.33.12.1                                 84  64 2ms772us   net unrea...
+    2 10.33.12.1                                 84  64 1ms874us   net unrea...
+    sent=3 received=0 packet-loss=100%
+
+=== D3.1 Add 10.33.200.0/24 inside vrf-beta first [pe-rtr] ===
+$ /ip/route/add dst-address=10.33.200.0/24 gateway=10.33.13.2@vrf-beta routing-table=vrf-beta comment="Shared-Svc-in-Beta"
+
+
+=== D3.2 Baseline: cust-a cannot reach 10.33.200.1 [cust-a] ===
+$ /ping 10.33.200.1 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 10.33.12.1                                 84  64 3ms35us    net unrea...
+    1 10.33.12.1                                 84  64 1ms542us   net unrea...
+    2 10.33.12.1                                 84  64 1ms706us   net unrea...
+    sent=3 received=0 packet-loss=100%
+
+=== D3.3 One-way leak: leak 10.33.200.0/24 into vrf-alpha via @vrf-beta [pe-rtr] ===
+$ /ip/route/add dst-address=10.33.200.0/24 gateway=10.33.13.2@vrf-beta routing-table=vrf-alpha comment="Leak-Shared-to-Alpha"
+
+
+=== D3.4 Pause & Predict test: ping from cust-a STILL FAILS (asymmetric!) [cust-a] ===
+$ /ping 10.33.200.1 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 10.33.200.1                                                  timeout     
+    1 10.33.200.1                                                  timeout     
+    2 10.33.200.1                                                  timeout     
+    sent=3 received=0 packet-loss=100%
+
+=== D3.5 Check Shared Service hits on cust-b (packets ARRIVED!) [cust-b] ===
+$ /ip/firewall/filter/print stats where comment=SHARED-SVC-HITS
+Columns: CHAIN, ACTION, BYTES, PACKETS
+# CHAIN  ACTION       BYTES  PACKETS
+;;; SHARED-SVC-HITS
+1 input  passthrough  2 100       30
+
+=== D3.6 Complete symmetric leak: return route 10.33.12.0/30 into vrf-beta via ether2@vrf-alpha [pe-rtr] ===
+$ /ip/route/add dst-address=10.33.12.0/30 gateway=ether2@vrf-alpha routing-table=vrf-beta comment="Leak-Return-to-Alpha"
+
+
+=== D3.7 Verify symmetric leaked routes [pe-rtr] ===
+$ /ip/route/print where routing-table=vrf-alpha || routing-table=vrf-beta
+Flags: D - DYNAMIC; A - ACTIVE; c - CONNECT, s - STATIC
+Columns: DST-ADDRESS, GATEWAY, ROUTING-TABLE, DISTANCE
+#     DST-ADDRESS       GATEWAY               ROUTING-TABLE  DISTANCE
+  DAc 10.33.12.0/30     ether2@vrf-alpha      vrf-alpha             0
+;;; Leak-Shared-to-Alpha
+2  As 10.33.200.0/24    10.33.13.2@vrf-beta   vrf-alpha             1
+;;; Tenant-A-LAN
+0  As 192.168.100.0/24  10.33.12.2@vrf-alpha  vrf-alpha             1
+;;; Leak-Return-to-Alpha
+3  As 10.33.12.0/30     ether2@vrf-alpha      vrf-beta              1
+  DAc 10.33.13.0/30     ether3@vrf-beta       vrf-beta              0
+;;; Shared-Svc-in-Beta
+4  As 10.33.200.0/24    10.33.13.2@vrf-beta   vrf-beta              1
+;;; Tenant-B-LAN
+1  As 192.168.100.0/24  10.33.13.2@vrf-beta   vrf-beta              1
+
+=== D3.8 Test cust-a -> 10.33.200.1 NOW SUCCEEDS! [cust-a] ===
+$ /ping 10.33.200.1 count=4
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 10.33.200.1                                56  63 1ms816us  
+    1 10.33.200.1                                56  63 4ms93us   
+    2 10.33.200.1                                56  63 2ms175us  
+    3 10.33.200.1                                56  63 2ms617us  
+    sent=4 received=4 packet-loss=0% min-rtt=1ms816us avg-rtt=2ms675us 
+   max-rtt=4ms93us
+
+=== D3.9 Verify Shared Service hits increased on cust-b [cust-b] ===
+$ /ip/firewall/filter/print stats where comment=SHARED-SVC-HITS
+Columns: CHAIN, ACTION, BYTES, PACKETS
+# CHAIN  ACTION       BYTES  PACKETS
+;;; SHARED-SVC-HITS
+1 input  passthrough  2 324       34
+
+=== D3.10 Confirm Tenant B transit 10.33.13.2 still isolated from cust-a [cust-a] ===
+$ /ping 10.33.13.2 count=2
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 10.33.12.1                                 84  64 1ms319us   net unrea...
+    1 10.33.12.1                                 84  64 1ms840us   net unrea...
+    sent=2 received=0 packet-loss=100%
+
+=== D4.1 Create vrf-mgmt bound to bridge-oob [pe-rtr] ===
+$ /ip/vrf/add name=vrf-mgmt interfaces=bridge-oob comment="OOB-Management-VRF"
+
+
+=== D4.2 Inspect all VRFs [pe-rtr] ===
+$ /ip/vrf/print
+Flags: * - BUILTIN
+0   ;;; OOB-Management-VRF
+    name="vrf-mgmt" interfaces=bridge-oob
+ 
+1   ;;; Tenant-B-VRF
+    name="vrf-beta" interfaces=ether3
+ 
+2   ;;; Tenant-A-VRF
+    name="vrf-alpha" interfaces=ether2
+ 
+3 * name="main" interfaces=all
+
+=== D4.3 Inspect vrf-mgmt routing table [pe-rtr] ===
+$ /ip/route/print where routing-table=vrf-mgmt
+Flags: D - DYNAMIC; A - ACTIVE; c - CONNECT
+Columns: DST-ADDRESS, GATEWAY, ROUTING-TABLE, DISTANCE
+    DST-ADDRESS     GATEWAY              ROUTING-TABLE  DISTANCE
+DAc 10.33.250.0/24  bridge-oob@vrf-mgmt  vrf-mgmt              0
+
+=== D4.4 Inspect /ip/service/print (VRF column) [pe-rtr] ===
+$ /ip/service/print
+Flags: D - DYNAMIC; X - DISABLED, I - INVALID; c - CONNECTION
+Columns: NAME, PORT, PROTO, CERTIFICATE, VRF, MAX-SESSIONS, LOCAL
+ #     NAME           PORT  PROTO  CERTIFICATE  VRF   MA  LOCAL    
+ 0     ftp              21  tcp                 main  20           
+ 1     ssh              22  tcp                 main  20           
+ 2 D c ssh              22  tcp                           10.0.2.15
+ 3     telnet           23  tcp                 main  20           
+ 4     www              80  tcp                 main  20           
+ 5  X  www-ssl         443  tcp    none         main  20           
+ 6     reverse-proxy   443  tcp    none         main  20           
+ 7 D   btest          2000  tcp                                    
+ 8 D   discover       5678  udp                                    
+ 9     winbox         8291  tcp                 main  20           
+10     api            8728  tcp                 main  20           
+11     api-ssl        8729  tcp    none         main  20
+
+=== D4.5 Traceroute inside vrf-alpha to 192.168.100.1 [pe-rtr] ===
+$ /tool/traceroute 192.168.100.1 vrf=vrf-alpha count=1 max-hops=3
+Columns: ADDRESS, LOSS, SENT, LAST, AVG, BEST, WORST, STD-DEV
+#  ADDRESS        LOSS  SENT  LAST   AVG  BEST  WORST  STD-DEV
+0  192.168.100.1  0%       1  1.5ms  1.5  1.5   1.5          0
+
+=== D4.6 Traceroute inside vrf-beta to 10.33.200.1 [pe-rtr] ===
+$ /tool/traceroute 10.33.200.1 vrf=vrf-beta count=1 max-hops=3
+Columns: ADDRESS, LOSS, SENT, LAST, AVG, BEST, WORST, STD-DEV
+#  ADDRESS      LOSS  SENT  LAST   AVG  BEST  WORST  STD-DEV
+0  10.33.200.1  0%       1  1.4ms  1.4  1.4   1.4          0
+
+=== D4.7 Full /ip/vrf/export [pe-rtr] ===
+$ /ip/vrf/export
+# 2026-12-31 08:50:59 by RouterOS 7.25.3
+# system id = 2e+utGNy77K
+#
+/ip vrf
+add comment=OOB-Management-VRF interfaces=bridge-oob name=vrf-mgmt
+add comment=Tenant-B-VRF interfaces=ether3 name=vrf-beta
+add comment=Tenant-A-VRF interfaces=ether2 name=vrf-alpha
+
+=== D4.8 Full /ip/route/export [pe-rtr] ===
+$ /ip/route/export
+# 2026-12-31 08:50:59 by RouterOS 7.25.3
+# system id = 2e+utGNy77K
+#
+/ip route
+add comment=Tenant-A-LAN dst-address=192.168.100.0/24 gateway=\
+    10.33.12.2@vrf-alpha routing-table=vrf-alpha
+add comment=Tenant-B-LAN dst-address=192.168.100.0/24 gateway=\
+    10.33.13.2@vrf-beta routing-table=vrf-beta
+add comment=Shared-Svc-in-Beta dst-address=10.33.200.0/24 gateway=\
+    10.33.13.2@vrf-beta routing-table=vrf-beta
+add comment=Leak-Shared-to-Alpha dst-address=10.33.200.0/24 gateway=\
+    10.33.13.2@vrf-beta routing-table=vrf-alpha
+add comment=Leak-Return-to-Alpha dst-address=10.33.12.0/30 gateway=\
+    ether2@vrf-alpha routing-table=vrf-beta
