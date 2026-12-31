@@ -49,4 +49,6 @@ Official hands-on lab repository for **MikroTik CHR & RouterOS: From Basics to A
 - **Stage 7 — Static Routing, VRF, Policy Routing & Multi-WAN Resilience** (`stage-07-static-routing-vrf/`)
   - `lesson-31-routing-table-distance-scope-ecmp/` — **Stage 7 opener** 3-node CHR 7.25.3 lab (`gw-a`, `core-rtr`, `gw-b`): failure-first `no route`, connected/static/blackhole routes and flags, administrative distance with a floating backup and failover, recursive next hops with `scope` and `target-scope`, and ECMP (`A s +`) across both gateways (`core_rtr_lesson31.rsc`, `lablib31.py`, `run_gt31.py`)
 
+  - `lesson-32-routing-tables-rules-pbr/` — Lesson 32 3-node CHR 7.25.3 lab (`gw-a`, `core-rtr`, `gw-b`): RouterOS v7 `/routing/table` `fib` flag, source-based `/routing/rule` PBR, internal-subnet rule-order fix, `lookup` vs `lookup-only-in-table` failover/isolation, 2-step `/ip/firewall/mangle` PBR, and FastTrack `connection-mark=no-mark` guard (`core_rtr_lesson32.rsc`, `lablib32.py`, `run_gt32.py`)
+
 *(Additional lessons and stages are added serially as the course progresses.)*

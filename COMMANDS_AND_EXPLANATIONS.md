@@ -573,3 +573,77 @@ ping -c 2 127.0.0.1
 - **Blackhole:** a blackhole route discards matching traffic locally. `/routing/route/print` shows the `B` flag.
 - **Scope and target-scope:** a recursive gateway is resolved through another route. In this lab the recursive route stayed inactive with the default target-scope 10 while the route to its gateway was a static route with scope 30. Setting `target-scope=30` resolved `immediate-gw` to `10.31.12.2%ether2`. With the resolving route at scope 10, target-scope 10 still failed and target-scope 11 succeeded.
 - **ECMP:** two active routes to the same prefix with the same distance are marked `+`. RouterOS hashes flows across the gateways. In the capture, the ether2 counter recorded 10 packets and the ether3 counter recorded 8 packets.
+
+---
+
+## Lesson 32 — RouterOS v7 Routing Tables, Rules & Policy-Based Routing
+
+**Topology:** `gw-a` (ISP-A, `10.32.12.2/30`) <-> `core-rtr` (`bridge-corp 10.32.10.1/24`, `bridge-guest 10.32.20.1/24`) <-> `gw-b` (ISP-B, `10.32.13.2/30`). Both gateways host `198.51.100.10/24` (web) and `203.0.113.10/24` (app); `gw-a` also hosts `10.32.50.10/24` (internal Corp Branch, reachable only via `main`).
+
+### 1. Declare Custom FIB Routing Table (`fib` Flag Required in v7)
+
+```routeros
+# Naive / Failure-First (RouterOS v6 habit — rejected in v7):
+/ip/route/add dst-address=0.0.0.0/0 gateway=10.32.13.2 routing-table=to-isp-b
+# -> input does not match any value of routing-table
+
+# Missing fib trap: table accepts routes in RIB, but /routing/rule rejects it:
+/routing/table/add name=to-isp-b
+/ip/route/add dst-address=0.0.0.0/0 gateway=10.32.13.2 routing-table=to-isp-b comment="Guest-via-ISP-B"
+
+# Hardened / Correct in RouterOS v7 — enable FIB:
+/routing/table/set [find where name=to-isp-b] fib
+/routing/table/print
+```
+
+**How it works:** In RouterOS v7, routing tables must be declared before routes or rules reference them, and `fib` is mandatory so the kernel builds a Forwarding Information Base for packet forwarding.
+
+### 2. Source-Based Policy Routing (`/routing/rule`) & Rule-Order Protection
+
+```routeros
+# Steer Guest subnet out ISP-B (strict isolation mode):
+/routing/rule/add src-address=10.32.20.0/24 action=lookup-only-in-table table=to-isp-b comment="Guest-to-ISP-B"
+
+# CRITICAL: Keep internal RFC1918 subnets in main at position 0 (prevents inter-VLAN/branch loops):
+/routing/rule/add dst-address=10.32.0.0/16 action=lookup table=main place-before=0 comment="Keep-Internal-in-Main"
+
+# Verify rule order:
+/routing/rule/print
+
+# Failover vs Isolation:
+# action=lookup-only-in-table -> drops Guest traffic if ISP-B goes down (strict isolation)
+# action=lookup               -> falls back to main (ISP-A) if ISP-B goes down (automatic failover)
+/routing/rule/set [find where comment="Guest-to-ISP-B"] action=lookup
+```
+
+**How it works:** Routing rules run top-to-bottom outside connection tracking. Putting `dst-address=10.32.0.0/16 action=lookup table=main` at index 0 guarantees internal corporate traffic never leaks out ISP-B.
+
+### 3. Firewall Mangle PBR (L3/L4 `mark-connection` + `mark-routing`)
+
+```routeros
+# Router-originated test traffic (chain=output):
+/ip/firewall/mangle/add chain=output dst-address=203.0.113.0/24 connection-mark=no-mark \
+  action=mark-connection new-connection-mark=cm-isp-b passthrough=yes comment="Mark-App-Conn-ISP-B"
+/ip/firewall/mangle/add chain=output connection-mark=cm-isp-b \
+  action=mark-routing new-routing-mark=to-isp-b passthrough=no comment="Steer-App-to-ISP-B"
+
+# Forwarded LAN client traffic (chain=prerouting, TCP 80/443):
+/ip/firewall/mangle/add chain=prerouting src-address=10.32.10.0/24 dst-address=203.0.113.0/24 \
+  protocol=tcp dst-port=80,443 connection-mark=no-mark \
+  action=mark-connection new-connection-mark=cm-isp-b passthrough=yes comment="LAN-Web-Conn-ISP-B"
+/ip/firewall/mangle/add chain=prerouting in-interface=bridge-corp connection-mark=cm-isp-b \
+  action=mark-routing new-routing-mark=to-isp-b passthrough=no comment="LAN-Steer-to-ISP-B"
+/ip/firewall/mangle/print stats
+```
+
+### 4. FastTrack Safety Guard (Prevent FastTrack from Bypassing PBR)
+
+```routeros
+# Unsafe default (FastTrack skips mangle -> breaks mark-routing on established packets):
+/ip/firewall/filter/add chain=forward connection-state=established,related action=fasttrack-connection
+
+# Hardened production rule (FastTrack ONLY unmarked traffic; accept PBR flows below it):
+/ip/firewall/filter/set [find where action=fasttrack-connection] connection-mark=no-mark comment="Safe-FastTrack-Skip-PBR-Marks"
+/ip/firewall/filter/add chain=forward connection-state=established,related action=accept comment="Accept-Established-Including-PBR"
+/ip/firewall/filter/print
+```
