@@ -864,3 +864,191 @@ ping -c 2 127.0.0.1
 ```
 
 **What the Lesson 35 recording shows (CHR 7.25.3):** With the naive FastTrack rule, FastTrack grabs 24 packets and the upstream counters read 10 packets on ISP-A and 6 on ISP-B. After adding `connection-mark=no-mark`, FastTrack shows 0 packets and the counters again read 10 on ISP-A and 6 on ISP-B. In the later mangle demo, the upstream counters read 8 on ISP-A and 8 on ISP-B. The exact split varies from run to run because PCC hashes each connection; what matters is that both WANs carry traffic. During the upstream ISP-A blackout, all 8 LAN flows pass with 0% loss, and the counters read ISP-A = 0 and ISP-B = 16. After ISP-A recovers, both counters climb together again.
+
+---
+
+## Lesson 36 — Single-Area OSPF v2 in RouterOS v7: Instances, Areas & Templates (Stage 8)
+
+Lesson files: [`stage-08-ospf/lesson-36-single-area-ospf-v2/`](stage-08-ospf/lesson-36-single-area-ospf-v2/). With static routing, every remote network needs a route and a return route written by hand. OSPF routers share descriptions of their links, build the same link-state database, and each calculates its own shortest paths.
+
+### 1. Baseline Addressing on r1, r2 and r3
+
+The three routers form a triangle. Apply only the block for the matching router, on a fresh lab router. ether1 remains the QEMU management interface.
+
+```routeros
+# r1
+/interface/bridge/add name=lo comment="Loopback-Router-ID"
+/ip/address/add address=10.255.36.1/32 interface=lo comment="Loopback"
+/ip/address/add address=10.36.12.1/30 interface=ether2 comment="To-r2"
+/ip/address/add address=10.36.13.1/30 interface=ether3 comment="To-r3"
+/ip/address/add address=192.168.36.1/24 interface=ether4 comment="LAN"
+
+# r2
+/interface/bridge/add name=lo comment="Loopback-Router-ID"
+/ip/address/add address=10.255.36.2/32 interface=lo comment="Loopback"
+/ip/address/add address=10.36.12.2/30 interface=ether2 comment="To-r1"
+/ip/address/add address=10.36.23.1/30 interface=ether3 comment="To-r3"
+/ip/address/add address=192.168.37.1/24 interface=ether4 comment="LAN"
+
+# r3
+/interface/bridge/add name=lo comment="Loopback-Router-ID"
+/ip/address/add address=10.255.36.3/32 interface=lo comment="Loopback"
+/ip/address/add address=10.36.13.2/30 interface=ether2 comment="To-r1"
+/ip/address/add address=10.36.23.2/30 interface=ether3 comment="To-r2"
+/ip/address/add address=192.168.38.1/24 interface=ether4 comment="LAN"
+
+# Check the baseline on r1:
+/system/resource/print
+/ip/address/print
+/ip/route/print
+/ping 192.168.38.1 src-address=192.168.36.1 count=3
+```
+
+- `/interface/bridge/add name=lo` creates a bridge with no ports. Its address stays up even if a physical link goes down, which makes it a stable router ID.
+- Each /30 connects two routers and uses four addresses: network, two usable router addresses, and broadcast.
+- The ping uses r1's LAN address as its source. Before OSPF, it is expected to fail because r1 has no route to 192.168.38.0/24.
+
+### 2. RouterOS v6 Syntax and the Configuration Order Trap
+
+Run on r1 before creating any OSPF configuration:
+
+```routeros
+# Old RouterOS v6 network statement:
+/routing/ospf/network/add network=10.36.12.0/30 area=backbone
+
+# Template created before its area:
+/routing/ospf/interface-template/add area=backbone interfaces=ether2
+```
+
+Both commands are expected to fail. RouterOS v7 replaced `/routing ospf network` with interface templates. The second command refers to an area named `backbone`, which must exist first. Exact error messages on CHR 7.25.3: `syntax error (line 1 column 22)` for `/routing/ospf/network/add`, and `input does not match any value of area (/routing/ospf/interface-template/add (area); line 1)` for adding a template before the `backbone` area exists.
+
+### 3. Create the Instance, Area and Interface Templates
+
+```routeros
+# r1
+/routing/ospf/instance/add name=ospf-v2 version=2 router-id=10.255.36.1
+/routing/ospf/area/add name=backbone area-id=0.0.0.0 instance=ospf-v2
+/routing/ospf/interface-template/add area=backbone interfaces=ether2,ether3
+/routing/ospf/interface-template/add area=backbone interfaces=lo,ether4 passive
+
+# r2
+/routing/ospf/instance/add name=ospf-v2 version=2 router-id=10.255.36.2
+/routing/ospf/area/add name=backbone area-id=0.0.0.0 instance=ospf-v2
+/routing/ospf/interface-template/add area=backbone interfaces=ether2,ether3
+/routing/ospf/interface-template/add area=backbone interfaces=lo,ether4 passive
+
+# r3
+/routing/ospf/instance/add name=ospf-v2 version=2 router-id=10.255.36.3
+/routing/ospf/area/add name=backbone area-id=0.0.0.0 instance=ospf-v2
+/routing/ospf/interface-template/add area=backbone interfaces=ether2,ether3
+/routing/ospf/interface-template/add area=backbone interfaces=lo,ether4 passive
+
+# Optional checks on r1 before configuring r2 and r3:
+/routing/ospf/instance/print detail
+/routing/ospf/area/print detail
+/routing/ospf/interface-template/print detail
+/routing/ospf/interface/print
+/routing/ospf/neighbor/print
+```
+
+- **Instance:** `name=ospf-v2` is a local label. `version=2` selects OSPF for IPv4. `router-id` explicitly sets the unique identifier; changing it to the matching router's loopback keeps each router distinct.
+- **Area:** `instance=ospf-v2` attaches the area to that instance. `area-id=0.0.0.0` is the backbone. Every link in this lab belongs to this single area.
+- **Active template:** `area=backbone` and `interfaces=ether2,ether3` enable OSPF on the links to the other routers, where Hello packets discover neighbors.
+- **Passive template:** `interfaces=lo,ether4 passive` advertises the loopback and LAN without sending Hellos or forming adjacencies there.
+- With only r1 configured, the neighbor list is expected to be empty because no neighboring router answers its Hellos.
+
+### 4. Verify Neighbors, Link-State Database and Routes
+
+Allow the adjacencies to form, then run:
+
+```routeros
+# On each router:
+/routing/ospf/neighbor/print detail
+/routing/ospf/interface/print detail
+
+# On r1:
+/routing/ospf/lsa/print
+/ip/route/print where ospf
+/ping 192.168.38.1 src-address=192.168.36.1 count=3
+/tool/traceroute 10.255.36.3 count=1
+```
+
+- `neighbor print` is expected to show two neighbors in the **Full** state, meaning their link-state databases are synchronized.
+- `lsa print` shows the link-state database. Each router in the area originates a router LSA describing its own links; expected router IDs are 10.255.36.1, 10.255.36.2 and 10.255.36.3.
+- `/ip/route/print where ospf` filters the routing table to OSPF routes. Expected flags are **DAo**: dynamic, active, OSPF, with distance 110.
+- The ping and traceroute test the path from r1 to r3. The direct path is expected to use 10.36.13.2 through r1 ether3.
+
+### 5. Cut and Restore the Direct r1–r3 Link
+
+```routeros
+# On r1:
+/interface/ethernet/disable ether3
+/routing/ospf/neighbor/print
+/ip/route/print where ospf
+/tool/traceroute 10.255.36.3 count=1
+/ping 192.168.38.1 src-address=192.168.36.1 count=3
+
+# Restore the link on r1:
+/interface/ethernet/enable ether3
+/routing/ospf/neighbor/print
+/ip/route/print where ospf and dst-address=192.168.38.0/24
+```
+
+Disabling ether3 removes the direct link. OSPF recalculates paths when it learns that the link is down; if Hellos simply stop arriving, the default dead interval is 40 seconds (Hello packets are sent every 10 seconds by default on broadcast links). Verified result: disabling `ether3` on `r1` converges in ~3.2s (local link-down trigger), moving `192.168.38.0/24` to `r2` via `10.36.12.2%ether2` with 0% ping loss (TTL 63) and a 2-hop traceroute (`10.36.12.2` -> `10.255.36.3`). Re-enabling `ether3` restores the direct path via `10.36.13.2%ether3` in ~15.7s.
+
+### 6. Match Interfaces by Network and Export
+
+```routeros
+# On r3, add a template matching the link toward r2 by address:
+/routing/ospf/interface-template/add area=backbone networks=10.36.23.0/30 comment="by-network"
+/routing/ospf/interface-template/print detail
+/routing/ospf/interface/print detail
+/routing/ospf/neighbor/print
+
+# On each router:
+# r1
+/export file=r1_lesson36
+# r2
+/export file=r2_lesson36
+# r3
+/export file=r3_lesson36
+
+/file/print
+```
+
+`networks=10.36.23.0/30` selects interfaces whose addresses fall within that subnet, so the template does not depend on an interface name. The command above adds this template alongside the existing one.
+
+Alternative for replacing the interface match on r3, as planned for the recorded demo:
+
+```routeros
+/routing/ospf/interface-template/set [find interfaces="ether2,ether3"] interfaces=ether2
+/routing/ospf/interface-template/add area=backbone networks=10.36.23.0/30
+```
+
+### 7. Production Firewall Check
+
+On a router whose input chain drops unsolicited traffic, allow OSPF from neighboring routers before the drop rule. OSPF is IP protocol 89, not TCP or UDP. Adjust the interfaces to match the router:
+
+```routeros
+/ip/firewall/filter/add chain=input protocol=ospf in-interface=ether2 action=accept comment="Accept OSPF from ether2" place-before=0
+/ip/firewall/filter/add chain=input protocol=ospf in-interface=ether3 action=accept comment="Accept OSPF from ether3" place-before=0
+```
+
+These firewall commands are production reference rules (not required on the default CHR lab firewall).
+
+### 8. Lab Scripts in Visual Studio Code
+
+Open the course repository in Visual Studio Code and run these from its integrated terminal:
+
+```bash
+cd stage-08-ospf/lesson-36-single-area-ospf-v2
+
+# Check the three running routers without changing them:
+python3 lablib36.py --status
+python3 run_gt36.py --verify
+
+# Reuse the running routers for the complete test sequence:
+python3 run_gt36.py --keep
+```
+
+Running `python3 run_gt36.py` without arguments creates fresh lab disks and boots all three routers, replacing the existing Lesson 36 lab state.
