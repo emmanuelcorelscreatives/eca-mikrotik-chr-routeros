@@ -1,0 +1,707 @@
+
+==================== VERSION ====================
+[r1] /system/resource/print
+uptime: 57s                                       
+                  version: 7.25.3                                    
+               build-time: 2026-12-07 12:09:26                       
+          minimum-version: 7.1                                       
+              free-memory: 45.3MiB                                   
+             total-memory: 256.0MiB                                  
+                      cpu: QEMU                                      
+                cpu-count: 1                                         
+            cpu-frequency: 2397MHz                                   
+                 cpu-load: 25%                                       
+           free-hdd-space: 69.1MiB                                   
+          total-hdd-space: 89.2MiB                                   
+  write-sect-since-reboot: 2336                                      
+         write-sect-total: 2336                                      
+        architecture-name: x86_64                                    
+               board-name: CHR QEMU Standard PC (i440FX + PIIX, 1996)
+                 platform: MikroTik
+
+==================== BASE ADDRESSES r1 ====================
+[r1] /ip/address/print
+Flags: D - DYNAMIC
+Columns: ADDRESS, NETWORK, INTERFACE, VRF
+#   ADDRESS          NETWORK       INTERFACE  VRF 
+0 D 10.0.2.15/24     10.0.2.0      ether1     main
+;;; Loopback
+1   10.255.36.1/32   10.255.36.1   lo         main
+;;; To-r2
+2   10.36.12.1/30    10.36.12.0    ether2     main
+;;; To-r3
+3   10.36.13.1/30    10.36.13.0    ether3     main
+;;; LAN
+4   192.168.36.1/24  192.168.36.0  ether4     main
+
+==================== BASE INTERFACES r1 ====================
+[r1] /interface/print
+Flags: R - RUNNING
+Columns: NAME, TYPE, ACTUAL-MTU, MAC-ADDRESS
+#   NAME    TYPE      ACTUAL-MTU  MAC-ADDRESS      
+0 R ether1  ether           1500  52:54:00:36:01:01
+;;; To-r2
+1 R ether2  ether           1500  52:54:00:36:01:02
+;;; To-r3
+2 R ether3  ether           1500  52:54:00:36:01:03
+;;; LAN
+3 R ether4  ether           1500  52:54:00:36:01:04
+4 R lo      loopback       65536  00:00:00:00:00:00
+
+==================== BASE ADDRESSES r2 ====================
+[r2] /ip/address/print
+Flags: D - DYNAMIC
+Columns: ADDRESS, NETWORK, INTERFACE, VRF
+#   ADDRESS          NETWORK       INTERFACE  VRF 
+0 D 10.0.2.15/24     10.0.2.0      ether1     main
+;;; Loopback
+1   10.255.36.2/32   10.255.36.2   lo         main
+;;; To-r1
+2   10.36.12.2/30    10.36.12.0    ether2     main
+;;; To-r3
+3   10.36.23.1/30    10.36.23.0    ether3     main
+;;; LAN
+4   192.168.37.1/24  192.168.37.0  ether4     main
+
+==================== BASE INTERFACES r2 ====================
+[r2] /interface/print
+Flags: R - RUNNING
+Columns: NAME, TYPE, ACTUAL-MTU, MAC-ADDRESS
+#   NAME    TYPE      ACTUAL-MTU  MAC-ADDRESS      
+;;; To-r3
+0 R ether1  ether           1500  52:54:00:36:02:01
+1 R ether2  ether           1500  52:54:00:36:02:02
+;;; To-r1
+2 R ether3  ether           1500  52:54:00:36:02:03
+;;; LAN
+3 R ether4  ether           1500  52:54:00:36:02:04
+4 R lo      loopback       65536  00:00:00:00:00:00
+
+==================== BASE ADDRESSES r3 ====================
+[r3] /ip/address/print
+Flags: D - DYNAMIC
+Columns: ADDRESS, NETWORK, INTERFACE, VRF
+#   ADDRESS          NETWORK       INTERFACE  VRF 
+0 D 10.0.2.15/24     10.0.2.0      ether1     main
+;;; Loopback
+1   10.255.36.3/32   10.255.36.3   lo         main
+;;; To-r1
+2   10.36.13.2/30    10.36.13.0    ether2     main
+;;; To-r2
+3   10.36.23.2/30    10.36.23.0    ether3     main
+;;; LAN
+4   192.168.38.1/24  192.168.38.0  ether4     main
+
+==================== BASE INTERFACES r3 ====================
+[r3] /interface/print
+Flags: R - RUNNING
+Columns: NAME, TYPE, ACTUAL-MTU, MAC-ADDRESS
+#   NAME    TYPE      ACTUAL-MTU  MAC-ADDRESS      
+;;; To-r1
+0 R ether1  ether           1500  52:54:00:36:03:01
+1 R ether2  ether           1500  52:54:00:36:03:02
+;;; To-r2
+2 R ether3  ether           1500  52:54:00:36:03:03
+;;; LAN
+3 R ether4  ether           1500  52:54:00:36:03:04
+4 R lo      loopback       65536  00:00:00:00:00:00
+
+==================== BEFORE ROUTES r1 ====================
+[r1] /ip/route/print
+Flags: D - DYNAMIC; A - ACTIVE; c - CONNECT
+Columns: DST-ADDRESS, GATEWAY, ROUTING-TABLE, DISTANCE
+    DST-ADDRESS      GATEWAY  ROUTING-TABLE  DISTANCE
+DAc 10.0.2.0/24      ether1   main                  0
+DAc 10.36.12.0/30    ether2   main                  0
+DAc 10.36.13.0/30    ether3   main                  0
+DAc 10.255.36.1/32   lo       main                  0
+DAc 192.168.36.0/24  ether4   main                  0
+
+==================== BEFORE PING r1 LAN -> r3 LAN ====================
+[r1] /ping 192.168.38.1 src-address=192.168.36.1 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0                                                              no route ...
+    1                                                              no route ...
+    2                                                              no route ...
+    sent=3 received=0 packet-loss=100%
+
+==================== FAIL-1 v6 NETWORK COMMAND ====================
+[r1] /routing/ospf/network/add network=10.36.12.0/30 area=backbone
+syntax error (line 1 column 22)
+
+==================== FAIL-1 v6 NETWORK PRINT ====================
+[r1] /routing/ospf/network/print
+syntax error (line 1 column 22)
+
+==================== FAIL-2 TEMPLATE BEFORE AREA ====================
+[r1] /routing/ospf/interface-template/add area=backbone interfaces=ether2
+input does not match any value of area (/routing/ospf/interface-template/add (area); line 1)
+
+==================== R1 STEP1 INSTANCE ====================
+[r1] /routing/ospf/instance/add name=ospf-v2 version=2 router-id=10.255.36.1
+
+
+==================== R1 INSTANCE DETAIL ====================
+[r1] /routing/ospf/instance/print detail
+0  name="ospf-v2" version=2 vrf=main router-id=10.255.36.1
+
+==================== R1 STEP2 AREA ====================
+[r1] /routing/ospf/area/add name=backbone area-id=0.0.0.0 instance=ospf-v2
+
+
+==================== R1 AREA DETAIL ====================
+[r1] /routing/ospf/area/print detail
+0  name="backbone" instance=ospf-v2 area-id=0.0.0.0 type=default
+
+==================== R1 STEP3 TEMPLATE LINKS ====================
+[r1] /routing/ospf/interface-template/add area=backbone interfaces=ether2,ether3
+
+
+==================== R1 STEP4 TEMPLATE PASSIVE ====================
+[r1] /routing/ospf/interface-template/add area=backbone interfaces=lo,ether4 passive
+
+
+==================== R1 TEMPLATES ====================
+[r1] /routing/ospf/interface-template/print detail
+0  area=backbone interfaces=ether2,ether3 instance-id=0 type=broadcast
+   retransmit-interval=5s transmit-delay=1s hello-interval=10s
+   dead-interval=40s priority=128 cost=1
+ 
+1  area=backbone interfaces=lo,ether4 instance-id=0 type=broadcast
+   retransmit-interval=5s transmit-delay=1s hello-interval=10s
+   dead-interval=40s priority=128 cost=1 passive
+
+==================== R1 OSPF INTERFACES (ALONE) ====================
+[r1] /routing/ospf/interface/print
+Flags: D - DYNAMIC
+0  D interface=ether3 address=10.36.13.1%ether3 area=backbone instance-id=0
+     state=waiting type=broadcast cost=1 priority=128 retransmit-interval=5s
+     transmit-delay=1s hello-interval=10s dead-interval=40s
+ 
+1  D interface=ether2 address=10.36.12.1%ether2 area=backbone instance-id=0
+     state=waiting type=broadcast cost=1 priority=128 retransmit-interval=5s
+     transmit-delay=1s hello-interval=10s dead-interval=40s
+ 
+2  D interface=lo address=10.255.36.1%lo area=backbone instance-id=0
+     state=passive type=broadcast cost=1 priority=128 passive
+     retransmit-interval=5s transmit-delay=1s hello-interval=10s
+     dead-interval=40s
+ 
+3  D interface=ether4 address=192.168.36.1%ether4 area=backbone instance-id=0
+     state=passive type=broadcast cost=1 priority=128 passive
+     retransmit-interval=5s transmit-delay=1s hello-interval=10s
+     dead-interval=40s
+
+==================== R1 NEIGHBORS (ALONE) ====================
+[r1] /routing/ospf/neighbor/print
+
+
+==================== OSPF SETUP r2: /routing/ospf/instance/add name=ospf-v2 version=2 router-id=10.255.36.2 ====================
+[r2] /routing/ospf/instance/add name=ospf-v2 version=2 router-id=10.255.36.2
+
+
+==================== OSPF SETUP r2: /routing/ospf/area/add name=backbone area-id=0.0.0.0 instance=ospf-v2 ====================
+[r2] /routing/ospf/area/add name=backbone area-id=0.0.0.0 instance=ospf-v2
+
+
+==================== OSPF SETUP r2: /routing/ospf/interface-template/add area=backbone interfaces=ether2,ether3 ====================
+[r2] /routing/ospf/interface-template/add area=backbone interfaces=ether2,ether3
+
+
+==================== OSPF SETUP r2: /routing/ospf/interface-template/add area=backbone interfaces=lo,ether4 passive ====================
+[r2] /routing/ospf/interface-template/add area=backbone interfaces=lo,ether4 passive
+
+
+==================== OSPF SETUP r3: /routing/ospf/instance/add name=ospf-v2 version=2 router-id=10.255.36.3 ====================
+[r3] /routing/ospf/instance/add name=ospf-v2 version=2 router-id=10.255.36.3
+
+
+==================== OSPF SETUP r3: /routing/ospf/area/add name=backbone area-id=0.0.0.0 instance=ospf-v2 ====================
+[r3] /routing/ospf/area/add name=backbone area-id=0.0.0.0 instance=ospf-v2
+
+
+==================== OSPF SETUP r3: /routing/ospf/interface-template/add area=backbone interfaces=ether2,ether3 ====================
+[r3] /routing/ospf/interface-template/add area=backbone interfaces=ether2,ether3
+
+
+==================== OSPF SETUP r3: /routing/ospf/interface-template/add area=backbone interfaces=lo,ether4 passive ====================
+[r3] /routing/ospf/interface-template/add area=backbone interfaces=lo,ether4 passive
+
+
+==================== NEIGHBORS r1 ====================
+[r1] /routing/ospf/neighbor/print detail
+Flags: D - DYNAMIC
+0 D instance=ospf-v2 area=backbone interface=ether3 address=10.36.13.2
+    priority=128 router-id=10.255.36.3 dr=10.36.13.2 bdr=10.36.13.1
+    state="Full" state-changes=6 adjacency=21s timeout=38s
+ 
+1 D instance=ospf-v2 area=backbone interface=ether2 address=10.36.12.2
+    priority=128 router-id=10.255.36.2 dr=10.36.12.2 bdr=10.36.12.1
+    state="Full" state-changes=6 adjacency=22s timeout=37s
+
+==================== OSPF INTERFACES r1 ====================
+[r1] /routing/ospf/interface/print detail
+Flags: D - DYNAMIC
+0  D interface=ether3 address=10.36.13.1%ether3 area=backbone instance-id=0
+     state=bdr type=broadcast dr=10.36.13.2 cost=1 priority=128
+     retransmit-interval=5s transmit-delay=1s hello-interval=10s
+     dead-interval=40s
+ 
+1  D interface=ether2 address=10.36.12.1%ether2 area=backbone instance-id=0
+     state=bdr type=broadcast dr=10.36.12.2 cost=1 priority=128
+     retransmit-interval=5s transmit-delay=1s hello-interval=10s
+     dead-interval=40s
+ 
+2  D interface=lo address=10.255.36.1%lo area=backbone instance-id=0
+     state=passive type=broadcast cost=1 priority=128 passive
+     retransmit-interval=5s transmit-delay=1s hello-interval=10s
+     dead-interval=40s
+ 
+3  D interface=ether4 address=192.168.36.1%ether4 area=backbone instance-id=0
+     state=passive type=broadcast cost=1 priority=128 passive
+     retransmit-interval=5s transmit-delay=1s hello-interval=10s
+     dead-interval=40s
+
+==================== NEIGHBORS r2 ====================
+[r2] /routing/ospf/neighbor/print detail
+Flags: D - DYNAMIC
+0 D instance=ospf-v2 area=backbone interface=ether2 address=10.36.12.1
+    priority=128 router-id=10.255.36.1 dr=10.36.12.2 bdr=10.36.12.1
+    state="Full" state-changes=6 adjacency=49s timeout=30s
+ 
+1 D instance=ospf-v2 area=backbone interface=ether3 address=10.36.23.2
+    priority=128 router-id=10.255.36.3 dr=10.36.23.2 bdr=10.36.23.1
+    state="Full" state-changes=6 adjacency=48s timeout=31s
+
+==================== OSPF INTERFACES r2 ====================
+[r2] /routing/ospf/interface/print detail
+Flags: D - DYNAMIC
+0  D interface=ether2 address=10.36.12.2%ether2 area=backbone instance-id=0
+     state=dr type=broadcast bdr=10.36.12.1 cost=1 priority=128
+     retransmit-interval=5s transmit-delay=1s hello-interval=10s
+     dead-interval=40s
+ 
+1  D interface=ether3 address=10.36.23.1%ether3 area=backbone instance-id=0
+     state=bdr type=broadcast dr=10.36.23.2 cost=1 priority=128
+     retransmit-interval=5s transmit-delay=1s hello-interval=10s
+     dead-interval=40s
+ 
+2  D interface=lo address=10.255.36.2%lo area=backbone instance-id=0
+     state=passive type=broadcast cost=1 priority=128 passive
+     retransmit-interval=5s transmit-delay=1s hello-interval=10s
+     dead-interval=40s
+ 
+3  D interface=ether4 address=192.168.37.1%ether4 area=backbone instance-id=0
+     state=passive type=broadcast cost=1 priority=128 passive
+     retransmit-interval=5s transmit-delay=1s hello-interval=10s
+     dead-interval=40s
+
+==================== NEIGHBORS r3 ====================
+[r3] /routing/ospf/neighbor/print detail
+Flags: D - DYNAMIC
+0 D instance=ospf-v2 area=backbone interface=ether3 address=10.36.23.1
+    priority=128 router-id=10.255.36.2 dr=10.36.23.2 bdr=10.36.23.1
+    state="Full" state-changes=5 adjacency=1m14s timeout=35s
+ 
+1 D instance=ospf-v2 area=backbone interface=ether2 address=10.36.13.1
+    priority=128 router-id=10.255.36.1 dr=10.36.13.2 bdr=10.36.13.1
+    state="Full" state-changes=5 adjacency=1m14s timeout=35s
+
+==================== OSPF INTERFACES r3 ====================
+[r3] /routing/ospf/interface/print detail
+Flags: D - DYNAMIC
+0  D interface=ether3 address=10.36.23.2%ether3 area=backbone instance-id=0
+     state=dr type=broadcast bdr=10.36.23.1 cost=1 priority=128
+     retransmit-interval=5s transmit-delay=1s hello-interval=10s
+     dead-interval=40s
+ 
+1  D interface=ether2 address=10.36.13.2%ether2 area=backbone instance-id=0
+     state=dr type=broadcast bdr=10.36.13.1 cost=1 priority=128
+     retransmit-interval=5s transmit-delay=1s hello-interval=10s
+     dead-interval=40s
+ 
+2  D interface=ether4 address=192.168.38.1%ether4 area=backbone instance-id=0
+     state=passive type=broadcast cost=1 priority=128 passive
+     retransmit-interval=5s transmit-delay=1s hello-interval=10s
+     dead-interval=40s
+ 
+3  D interface=lo address=10.255.36.3%lo area=backbone instance-id=0
+     state=passive type=broadcast cost=1 priority=128 passive
+     retransmit-interval=5s transmit-delay=1s hello-interval=10s
+     dead-interval=40s
+
+==================== LSDB r1 ====================
+[r1] /routing/ospf/lsa/print
+Flags: S - SELF-ORIGINATED; D - DYNAMIC
+0  SD instance=ospf-v2 area=backbone type="router" originator=10.255.36.1
+      id=10.255.36.1 sequence=0x80000004 age=73 checksum=0x55BC body=
+         options=E
+             type=network id=10.36.12.2 data=10.36.12.1 metric=1
+             type=network id=10.36.13.2 data=10.36.13.1 metric=1
+             type=stub id=10.255.36.1 data=255.255.255.255 metric=1
+             type=stub id=192.168.36.0 data=255.255.255.0 metric=1
+ 
+1   D instance=ospf-v2 area=backbone type="router" originator=10.255.36.2
+      id=10.255.36.2 sequence=0x80000004 age=80 checksum=0x7088 body=
+         options=E
+             type=network id=10.36.12.2 data=10.36.12.2 metric=1
+             type=network id=10.36.23.2 data=10.36.23.1 metric=1
+             type=stub id=10.255.36.2 data=255.255.255.255 metric=1
+             type=stub id=192.168.37.0 data=255.255.255.0 metric=1
+ 
+2   D instance=ospf-v2 area=backbone type="router" originator=10.255.36.3
+      id=10.255.36.3 sequence=0x80000004 age=79 checksum=0xDF12 body=
+         options=E
+             type=network id=10.36.13.2 data=10.36.13.2 metric=1
+             type=network id=10.36.23.2 data=10.36.23.2 metric=1
+             type=stub id=10.255.36.3 data=255.255.255.255 metric=1
+             type=stub id=192.168.38.0 data=255.255.255.0 metric=1
+ 
+3   D instance=ospf-v2 area=backbone type="network" originator=10.255.36.2
+      id=10.36.12.2 sequence=0x80000001 age=84 checksum=0x355C body=
+         netmask=255.255.255.252
+             router-id=10.255.36.1
+             router-id=10.255.36.2
+ 
+4   D instance=ospf-v2 area=backbone type="network" originator=10.255.36.3
+      id=10.36.13.2 sequence=0x80000001 age=84 checksum=0x325C body=
+         netmask=255.255.255.252
+             router-id=10.255.36.1
+             router-id=10.255.36.3
+ 
+5   D instance=ospf-v2 area=backbone type="network" originator=10.255.36.3
+      id=10.36.23.2 sequence=0x80000001 age=85 checksum=0xCDB5 body=
+         netmask=255.255.255.252
+             router-id=10.255.36.2
+             router-id=10.255.36.3
+
+==================== LSDB r1 DETAIL ====================
+[r1] /routing/ospf/lsa/print detail
+Flags: S - SELF-ORIGINATED; D - DYNAMIC
+0  SD instance=ospf-v2 area=backbone type="router" originator=10.255.36.1
+      id=10.255.36.1 sequence=0x80000004 age=73 checksum=0x55BC body=
+         options=E
+             type=network id=10.36.12.2 data=10.36.12.1 metric=1
+             type=network id=10.36.13.2 data=10.36.13.1 metric=1
+             type=stub id=10.255.36.1 data=255.255.255.255 metric=1
+             type=stub id=192.168.36.0 data=255.255.255.0 metric=1
+ 
+1   D instance=ospf-v2 area=backbone type="router" originator=10.255.36.2
+      id=10.255.36.2 sequence=0x80000004 age=80 checksum=0x7088 body=
+         options=E
+             type=network id=10.36.12.2 data=10.36.12.2 metric=1
+             type=network id=10.36.23.2 data=10.36.23.1 metric=1
+             type=stub id=10.255.36.2 data=255.255.255.255 metric=1
+             type=stub id=192.168.37.0 data=255.255.255.0 metric=1
+ 
+2   D instance=ospf-v2 area=backbone type="router" originator=10.255.36.3
+      id=10.255.36.3 sequence=0x80000004 age=79 checksum=0xDF12 body=
+         options=E
+             type=network id=10.36.13.2 data=10.36.13.2 metric=1
+             type=network id=10.36.23.2 data=10.36.23.2 metric=1
+             type=stub id=10.255.36.3 data=255.255.255.255 metric=1
+             type=stub id=192.168.38.0 data=255.255.255.0 metric=1
+ 
+3   D instance=ospf-v2 area=backbone type="network" originator=10.255.36.2
+      id=10.36.12.2 sequence=0x80000001 age=84 checksum=0x355C body=
+         netmask=255.255.255.252
+             router-id=10.255.36.1
+             router-id=10.255.36.2
+ 
+4   D instance=ospf-v2 area=backbone type="network" originator=10.255.36.3
+      id=10.36.13.2 sequence=0x80000001 age=84 checksum=0x325C body=
+         netmask=255.255.255.252
+             router-id=10.255.36.1
+             router-id=10.255.36.3
+ 
+5   D instance=ospf-v2 area=backbone type="network" originator=10.255.36.3
+      id=10.36.23.2 sequence=0x80000001 age=85 checksum=0xCDB5 body=
+         netmask=255.255.255.252
+             router-id=10.255.36.2
+             router-id=10.255.36.3
+
+==================== OSPF ROUTES r1 ====================
+[r1] /ip/route/print where ospf
+Flags: D - DYNAMIC; A - ACTIVE; o - OSPF; + - ECMP
+Columns: DST-ADDRESS, GATEWAY, ROUTING-TABLE, DISTANCE
+     DST-ADDRESS      GATEWAY            ROUTING-TABLE  DISTANCE
+DAo+ 10.36.23.0/30    10.36.13.2%ether3  main                110
+DAo+ 10.36.23.0/30    10.36.12.2%ether2  main                110
+DAo  10.255.36.2/32   10.36.12.2%ether2  main                110
+DAo  10.255.36.3/32   10.36.13.2%ether3  main                110
+DAo  192.168.37.0/24  10.36.12.2%ether2  main                110
+DAo  192.168.38.0/24  10.36.13.2%ether3  main                110
+
+==================== OSPF ROUTES r2 ====================
+[r2] /ip/route/print where ospf
+Flags: D - DYNAMIC; A - ACTIVE; o - OSPF; + - ECMP
+Columns: DST-ADDRESS, GATEWAY, ROUTING-TABLE, DISTANCE
+     DST-ADDRESS      GATEWAY            ROUTING-TABLE  DISTANCE
+DAo+ 10.36.13.0/30    10.36.12.1%ether2  main                110
+DAo+ 10.36.13.0/30    10.36.23.2%ether3  main                110
+DAo  10.255.36.1/32   10.36.12.1%ether2  main                110
+DAo  10.255.36.3/32   10.36.23.2%ether3  main                110
+DAo  192.168.36.0/24  10.36.12.1%ether2  main                110
+DAo  192.168.38.0/24  10.36.23.2%ether3  main                110
+
+==================== OSPF ROUTES r3 ====================
+[r3] /ip/route/print where ospf
+Flags: D - DYNAMIC; A - ACTIVE; o - OSPF; + - ECMP
+Columns: DST-ADDRESS, GATEWAY, ROUTING-TABLE, DISTANCE
+     DST-ADDRESS      GATEWAY            ROUTING-TABLE  DISTANCE
+DAo+ 10.36.12.0/30    10.36.13.1%ether2  main                110
+DAo+ 10.36.12.0/30    10.36.23.1%ether3  main                110
+DAo  10.255.36.1/32   10.36.13.1%ether2  main                110
+DAo  10.255.36.2/32   10.36.23.1%ether3  main                110
+DAo  192.168.36.0/24  10.36.13.1%ether2  main                110
+DAo  192.168.37.0/24  10.36.23.1%ether3  main                110
+
+==================== ALL ROUTES r1 ====================
+[r1] /ip/route/print
+Flags: D - DYNAMIC; A - ACTIVE; c - CONNECT, o - OSPF; + - ECMP
+Columns: DST-ADDRESS, GATEWAY, ROUTING-TABLE, DISTANCE
+     DST-ADDRESS      GATEWAY            ROUTING-TABLE  DISTANCE
+DAc  10.0.2.0/24      ether1             main                  0
+DAc  10.36.12.0/30    ether2             main                  0
+DAc  10.36.13.0/30    ether3             main                  0
+DAo+ 10.36.23.0/30    10.36.13.2%ether3  main                110
+DAo+ 10.36.23.0/30    10.36.12.2%ether2  main                110
+DAc  10.255.36.1/32   lo                 main                  0
+DAo  10.255.36.2/32   10.36.12.2%ether2  main                110
+DAo  10.255.36.3/32   10.36.13.2%ether3  main                110
+DAc  192.168.36.0/24  ether4             main                  0
+DAo  192.168.37.0/24  10.36.12.2%ether2  main                110
+DAo  192.168.38.0/24  10.36.13.2%ether3  main                110
+
+==================== AFTER PING r1 LAN -> r3 LAN ====================
+[r1] /ping 192.168.38.1 src-address=192.168.36.1 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 192.168.38.1                               56  64 5ms39us   
+    1 192.168.38.1                               56  64 4ms852us  
+    2 192.168.38.1                               56  64 8ms790us  
+    sent=3 received=3 packet-loss=0% min-rtt=4ms852us avg-rtt=6ms227us 
+   max-rtt=8ms790us
+
+==================== AFTER PING r1 LAN -> r2 LAN ====================
+[r1] /ping 192.168.37.1 src-address=192.168.36.1 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 192.168.37.1                               56  64 3ms690us  
+    1 192.168.37.1                               56  64 2ms150us  
+    2 192.168.37.1                               56  64 1ms587us  
+    sent=3 received=3 packet-loss=0% min-rtt=1ms587us avg-rtt=2ms475us 
+   max-rtt=3ms690us
+
+==================== TRACEROUTE r1 -> r3 LOOPBACK (BEFORE CUT) ====================
+[r1] /tool/traceroute 10.255.36.3 count=1
+Columns: ADDRESS, LOSS, SENT, LAST, AVG, BEST, WORST, STD-DEV
+#  ADDRESS      LOSS  SENT  LAST    AVG   BEST  WORST  STD-DEV
+0  10.255.36.3  0%       1  10.6ms  10.6  10.6  10.6         0
+
+==================== TRACEROUTE r2 -> r3 (reference) ====================
+[r2] /tool/traceroute 10.255.36.3 count=1
+Columns: ADDRESS, LOSS, SENT, LAST, AVG, BEST, WORST, STD-DEV
+#  ADDRESS      LOSS  SENT  LAST   AVG  BEST  WORST  STD-DEV
+0  10.255.36.3  0%       1  2.6ms  2.6  2.6   2.6          0
+
+==================== CUT r1 ether3 ====================
+[r1] /interface/ethernet/disable ether3
+
+
+==================== CUT CONVERGENCE TIME ====================
+r1 route to 192.168.38.0/24 via r2 (10.36.12.2) after 3.1682229042053223 s (polled every 3 s)
+
+==================== NEIGHBORS r1 AFTER CUT ====================
+[r1] /routing/ospf/neighbor/print
+Flags: D - DYNAMIC
+0 D instance=ospf-v2 area=backbone interface=ether2 address=10.36.12.2
+    priority=128 router-id=10.255.36.2 dr=10.36.12.2 bdr=10.36.12.1
+    state="Full" state-changes=6 adjacency=1m51s timeout=38s
+
+==================== OSPF ROUTES r1 AFTER CUT ====================
+[r1] /ip/route/print where ospf
+Flags: D - DYNAMIC; A - ACTIVE; o - OSPF
+Columns: DST-ADDRESS, GATEWAY, ROUTING-TABLE, DISTANCE
+    DST-ADDRESS      GATEWAY            ROUTING-TABLE  DISTANCE
+DAo 10.36.13.0/30    10.36.12.2%ether2  main                110
+DAo 10.36.23.0/30    10.36.12.2%ether2  main                110
+DAo 10.255.36.2/32   10.36.12.2%ether2  main                110
+DAo 10.255.36.3/32   10.36.12.2%ether2  main                110
+DAo 192.168.37.0/24  10.36.12.2%ether2  main                110
+DAo 192.168.38.0/24  10.36.12.2%ether2  main                110
+
+==================== LSDB r1 AFTER CUT ====================
+[r1] /routing/ospf/lsa/print
+Flags: S - SELF-ORIGINATED; D - DYNAMIC
+0  SD instance=ospf-v2 area=backbone type="router" originator=10.255.36.1
+      id=10.255.36.1 sequence=0x80000006 age=17 checksum=0x2B6E body=
+         options=E
+             type=network id=10.36.12.2 data=10.36.12.1 metric=1
+             type=stub id=10.255.36.1 data=255.255.255.255 metric=1
+             type=stub id=192.168.36.0 data=255.255.255.0 metric=1
+ 
+1   D instance=ospf-v2 area=backbone type="router" originator=10.255.36.2
+      id=10.255.36.2 sequence=0x80000004 age=115 checksum=0x7088 body=
+         options=E
+             type=network id=10.36.12.2 data=10.36.12.2 metric=1
+             type=network id=10.36.23.2 data=10.36.23.1 metric=1
+             type=stub id=10.255.36.2 data=255.255.255.255 metric=1
+             type=stub id=192.168.37.0 data=255.255.255.0 metric=1
+ 
+2   D instance=ospf-v2 area=backbone type="router" originator=10.255.36.3
+      id=10.255.36.3 sequence=0x80000004 age=114 checksum=0xDF12 body=
+         options=E
+             type=network id=10.36.13.2 data=10.36.13.2 metric=1
+             type=network id=10.36.23.2 data=10.36.23.2 metric=1
+             type=stub id=10.255.36.3 data=255.255.255.255 metric=1
+             type=stub id=192.168.38.0 data=255.255.255.0 metric=1
+ 
+3   D instance=ospf-v2 area=backbone type="network" originator=10.255.36.2
+      id=10.36.12.2 sequence=0x80000001 age=120 checksum=0x355C body=
+         netmask=255.255.255.252
+             router-id=10.255.36.1
+             router-id=10.255.36.2
+ 
+4   D instance=ospf-v2 area=backbone type="network" originator=10.255.36.3
+      id=10.36.13.2 sequence=0x80000001 age=119 checksum=0x325C body=
+         netmask=255.255.255.252
+             router-id=10.255.36.1
+             router-id=10.255.36.3
+ 
+5   D instance=ospf-v2 area=backbone type="network" originator=10.255.36.3
+      id=10.36.23.2 sequence=0x80000001 age=120 checksum=0xCDB5 body=
+         netmask=255.255.255.252
+             router-id=10.255.36.2
+             router-id=10.255.36.3
+
+==================== TRACEROUTE r1 -> r3 AFTER CUT ====================
+[r1] /tool/traceroute 10.255.36.3 count=1
+Columns: ADDRESS, LOSS, SENT, LAST, AVG, BEST, WORST, STD-DEV
+#  ADDRESS      LOSS  SENT  LAST   AVG  BEST  WORST  STD-DEV
+0  10.36.12.2   0%       1  5.8ms  5.8  5.8   5.8          0
+1  10.255.36.3  0%       1  4.4ms  4.4  4.4   4.4          0
+
+==================== PING r1 LAN -> r3 LAN AFTER CUT ====================
+[r1] /ping 192.168.38.1 src-address=192.168.36.1 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 192.168.38.1                               56  63 2ms205us  
+    1 192.168.38.1                               56  63 17ms18us  
+    2 192.168.38.1                               56  63 3ms153us  
+    sent=3 received=3 packet-loss=0% min-rtt=2ms205us avg-rtt=7ms458us 
+   max-rtt=17ms18us
+
+==================== RESTORE r1 ether3 ====================
+[r1] /interface/ethernet/enable ether3
+
+
+==================== RESTORE TIME ====================
+r1 route to 192.168.38.0/24 back via direct link (10.36.13.2) after 15.725547790527344 s
+
+==================== NEIGHBORS r1 AFTER RESTORE ====================
+[r1] /routing/ospf/neighbor/print
+Flags: D - DYNAMIC
+0 D instance=ospf-v2 area=backbone interface=ether2 address=10.36.12.2
+    priority=128 router-id=10.255.36.2 dr=10.36.12.2 bdr=10.36.12.1
+    state="Full" state-changes=6 adjacency=2m36s timeout=34s
+ 
+1 D instance=ospf-v2 area=backbone interface=ether3 address=10.36.13.2
+    priority=128 router-id=10.255.36.3 dr=10.36.13.2 bdr=10.36.13.1
+    state="Full" state-changes=5 adjacency=25s timeout=34s
+
+==================== OSPF ROUTES r1 AFTER RESTORE ====================
+[r1] /ip/route/print where ospf
+Flags: D - DYNAMIC; A - ACTIVE; o - OSPF; + - ECMP
+Columns: DST-ADDRESS, GATEWAY, ROUTING-TABLE, DISTANCE
+     DST-ADDRESS      GATEWAY            ROUTING-TABLE  DISTANCE
+DAo+ 10.36.23.0/30    10.36.13.2%ether3  main                110
+DAo+ 10.36.23.0/30    10.36.12.2%ether2  main                110
+DAo  10.255.36.2/32   10.36.12.2%ether2  main                110
+DAo  10.255.36.3/32   10.36.13.2%ether3  main                110
+DAo  192.168.37.0/24  10.36.12.2%ether2  main                110
+DAo  192.168.38.0/24  10.36.13.2%ether3  main                110
+
+==================== TRACEROUTE r1 -> r3 AFTER RESTORE ====================
+[r1] /tool/traceroute 10.255.36.3 count=1
+Columns: ADDRESS, LOSS, SENT, LAST, AVG, BEST, WORST, STD-DEV
+#  ADDRESS      LOSS  SENT  LAST   AVG  BEST  WORST  STD-DEV
+0  10.255.36.3  0%       1  9.9ms  9.9  9.9   9.9          0
+
+==================== R3 TEMPLATES BEFORE NETWORKS VARIANT ====================
+[r3] /routing/ospf/interface-template/print detail
+0  area=backbone interfaces=ether2,ether3 instance-id=0 type=broadcast
+   retransmit-interval=5s transmit-delay=1s hello-interval=10s
+   dead-interval=40s priority=128 cost=1
+ 
+1  area=backbone interfaces=lo,ether4 instance-id=0 type=broadcast
+   retransmit-interval=5s transmit-delay=1s hello-interval=10s
+   dead-interval=40s priority=128 cost=1 passive
+
+==================== R3 ADD TEMPLATE BY NETWORK ====================
+[r3] /routing/ospf/interface-template/add area=backbone networks=10.36.23.0/30 comment="by-network"
+
+
+==================== R3 OSPF INTERFACES WITH NETWORKS TEMPLATE ====================
+[r3] /routing/ospf/interface/print detail
+Flags: D - DYNAMIC
+0  D interface=ether3 address=10.36.23.2%ether3 area=backbone instance-id=0
+     state=dr type=broadcast bdr=10.36.23.1 cost=1 priority=128
+     retransmit-interval=5s transmit-delay=1s hello-interval=10s
+     dead-interval=40s
+ 
+1  D interface=ether2 address=10.36.13.2%ether2 area=backbone instance-id=0
+     state=dr type=broadcast bdr=10.36.13.1 cost=1 priority=128
+     retransmit-interval=5s transmit-delay=1s hello-interval=10s
+     dead-interval=40s
+ 
+2  D interface=ether4 address=192.168.38.1%ether4 area=backbone instance-id=0
+     state=passive type=broadcast cost=1 priority=128 passive
+     retransmit-interval=5s transmit-delay=1s hello-interval=10s
+     dead-interval=40s
+ 
+3  D interface=lo address=10.255.36.3%lo area=backbone instance-id=0
+     state=passive type=broadcast cost=1 priority=128 passive
+     retransmit-interval=5s transmit-delay=1s hello-interval=10s
+     dead-interval=40s
+
+==================== R3 NEIGHBORS WITH NETWORKS TEMPLATE ====================
+[r3] /routing/ospf/neighbor/print
+Flags: D - DYNAMIC
+0 D instance=ospf-v2 area=backbone interface=ether3 address=10.36.23.1
+    priority=128 router-id=10.255.36.2 dr=10.36.23.2 bdr=10.36.23.1
+    state="Full" state-changes=5 adjacency=3m7s timeout=32s
+ 
+1 D instance=ospf-v2 area=backbone interface=ether2 address=10.36.13.1
+    priority=128 router-id=10.255.36.1 dr=10.36.13.2 bdr=10.36.13.1
+    state="Full" state-changes=10 adjacency=57s timeout=32s
+
+==================== EXPORT r1 ====================
+[r1] /export file=r1_lesson36
+
+
+==================== EXPORT r2 ====================
+[r2] /export file=r2_lesson36
+
+
+==================== EXPORT r3 ====================
+[r3] /export file=r3_lesson36
+
+
+==================== FILES r1 ====================
+[r1] /file/print
+Columns: NAME, TYPE, SIZE, LAST-MODIFIED
+# NAME             TYPE       SIZE  LAST-MODIFIED      
+0 r1_lesson36.rsc  script     1088  2027-01-02 12:46:50
+1 skins            directory        2027-01-02 12:41:57
+
+==================== FILES r2 ====================
+[r2] /file/print
+Columns: NAME, TYPE, SIZE, LAST-MODIFIED
+# NAME             TYPE       SIZE  LAST-MODIFIED      
+0 r2_lesson36.rsc  script     1138  2027-01-02 12:46:56
+1 skins            directory        2027-01-02 12:41:58
+
+==================== FILES r3 ====================
+[r3] /file/print
+Columns: NAME, TYPE, SIZE, LAST-MODIFIED
+# NAME             TYPE       SIZE  LAST-MODIFIED      
+0 r3_lesson36.rsc  script     1180  2027-01-02 12:47:01
+1 skins            directory        2027-01-02 12:41:55
