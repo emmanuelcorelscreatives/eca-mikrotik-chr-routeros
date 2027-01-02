@@ -862,3 +862,5 @@ ping -c 2 127.0.0.1
 /ip/route/print where static
 /export file=edge_rtr_lesson35; /file/print where name~"edge_rtr_lesson35"
 ```
+
+**What the Lesson 35 recording shows (CHR 7.25.3):** With the naive FastTrack rule, FastTrack grabs 24 packets and the upstream counters read 10 packets on ISP-A and 6 on ISP-B. After adding `connection-mark=no-mark`, FastTrack shows 0 packets and the counters again read 10 on ISP-A and 6 on ISP-B. In the later mangle demo, the upstream counters read 8 on ISP-A and 8 on ISP-B. The exact split varies from run to run because PCC hashes each connection; what matters is that both WANs carry traffic. During the upstream ISP-A blackout, all 8 LAN flows pass with 0% loss, and the counters read ISP-A = 0 and ISP-B = 16. After ISP-A recovers, both counters climb together again.

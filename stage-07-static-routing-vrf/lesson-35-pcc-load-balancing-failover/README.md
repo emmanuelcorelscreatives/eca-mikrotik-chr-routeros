@@ -21,7 +21,7 @@
 ```
 
 ## What You Build & Prove Live
-1. **Failure-First (FastTrack vs. PCC Trap):** Leaving `action=fasttrack-connection` without `connection-mark=no-mark` lets FastTrack bypass mangle prerouting (24 packets), skewing the split to 10/6 instead of 8/8. Adding `connection-mark=no-mark` restores an exact **8 / 8 (50/50)** split.
+1. **Failure-First (FastTrack vs. PCC Trap):** Leaving `action=fasttrack-connection` without `connection-mark=no-mark` lets FastTrack bypass mangle prerouting (24 packets), skewing the split (this lab run shows 10 packets on ISP-A and 6 on ISP-B, with FastTrack at 24 packets). Adding `connection-mark=no-mark` keeps the PCC routing marks, so both WANs carry traffic (FastTrack drops to 0). The exact split varies from run to run because PCC hashes each connection: the later mangle demo shows 8 packets on ISP-A and 8 on ISP-B.
 2. **4-Stage RouterOS v7 PCC Mangle Pipeline:** Local WAN accepts -> inbound sticky marks -> `both-addresses:2/0` & `2/1` (`passthrough=yes`) -> `prerouting` + `output` `mark-routing` (`passthrough=no`) into `to-isp-a` and `to-isp-b` FIB tables.
 3. **Cross-Backed Recursive Failover & Recovery:** Triggering an upstream `isp-a` brownout flips `PCC-A-Primary` to `Is` and `PCC-A-Failover-To-B` (`distance=2`) to `As`. All 8 LAN flows pass with **0% loss** (`ISP-A` = 0, `ISP-B` = 16) and re-balance automatically once `isp-a` recovers.
 4. **Stage 7 Finale Challenge & Cheat Sheet:** Complete `../challenge/`, verify against `../solution/`, and keep `Lesson_35_Cheat_Sheet.pdf` / `../stage07_static_routing_vrf_pcc_cheatsheet.pdf` handy.
