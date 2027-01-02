@@ -1052,3 +1052,123 @@ python3 run_gt36.py --keep
 ```
 
 Running `python3 run_gt36.py` without arguments creates fresh lab disks and boots all three routers, replacing the existing Lesson 36 lab state.
+
+---
+
+## Lesson 37 — OSPF Network Types, DR/BDR Election, Cost Tuning & ECMP (Stage 8)
+
+Three MikroTik CHR 7.25.3 routers. ether2 of each router joins one broadcast segment, 10.37.123.0/24 (r1 .1, r2 .2, r3 .3). Point-to-point links: r1 ether3 to r2 ether3 (10.37.12.0/30), r1 ether4 to r3 ether3 (10.37.13.0/30), r2 ether4 to r3 ether4 (10.37.23.0/30). Loopbacks and router IDs: 10.255.37.1, 10.255.37.2, 10.255.37.3. All links are in backbone area 0.0.0.0.
+
+### 1. Baseline OSPF with One Template per Interface
+
+```routeros
+# On each router (router-id 10.255.37.2 on r2, 10.255.37.3 on r3):
+/routing ospf instance add name=ospf-v2 version=2 router-id=10.255.37.1
+/routing ospf area add name=backbone area-id=0.0.0.0 instance=ospf-v2
+/routing ospf interface-template add area=backbone interfaces=ether2
+/routing ospf interface-template add area=backbone interfaces=ether3
+/routing ospf interface-template add area=backbone interfaces=ether4
+/routing ospf interface-template add area=backbone interfaces=lo passive
+```
+
+- Use one template per interface. A single template listing `interfaces=ether2,ether3,ether4` is not matched by `[find interfaces=ether3]`, so a later set on that interface is silently skipped.
+- By default every OSPF interface uses the broadcast network type, so OSPF elects a DR and BDR even on a link with only two routers.
+
+### 2. Point-to-Point Network Type on Both Ends
+
+```routeros
+# On r1, r2 and r3:
+/routing ospf interface-template set [find interfaces=ether3] type=ptp
+/routing ospf interface-template set [find interfaces=ether4] type=ptp
+/routing ospf interface print detail
+```
+
+- A link with only two routers can use `type=ptp`, which skips the DR/BDR election. After the change, the point-to-point sides show `state=ptp type=ptp`.
+- The broadcast segment on ether2 stays `type=broadcast`.
+
+### 3. Failure First: Network-Type Mismatch
+
+```routeros
+# On r3 only, while r1 ether4 stays type=ptp:
+/routing ospf interface-template set [find interfaces=ether3] type=broadcast
+/routing ospf neighbor print detail
+/routing route print detail where dst-address=10.255.37.3/32
+
+# Fix on r3:
+/routing ospf interface-template set [find interfaces=ether3] type=ptp
+```
+
+- Verified: the neighbor on the r1-r3 link still reaches Full, but r1 describes the link as point-to-point while r3 describes it as a transit network. OSPF stops using the direct link, and r1 reaches 10.255.37.3/32 only through the broadcast segment (gateway `10.37.123.3%ether2`). Pings still succeed, so the problem is easy to miss.
+- After the fix, r1 again has both gateways, `10.37.123.3%ether2` and `10.37.13.2%ether4` (ECMP, ospf.metric 2). Set the same network type at both ends.
+
+### 4. DR/BDR Election and Priority
+
+```routeros
+/routing ospf interface print detail
+/routing ospf neighbor print detail
+/routing ospf lsa print where type=network
+
+# On r1: prefer r1 as DR
+/routing ospf interface-template set [find interfaces=ether2] priority=200
+# On r3: never DR or BDR
+/routing ospf interface-template set [find interfaces=ether2] priority=0
+
+# Run the election again: on r1, r2 and r3
+/interface ethernet disable ether2
+/interface ethernet enable ether2
+```
+
+- Verified default election on ether2: r3 is DR (highest router ID, 10.255.37.3), r2 is BDR, r1 is DROther, all at the default priority 128. The network LSA for the segment is originated by r3 with id 10.37.123.3.
+- Highest priority wins, then highest router ID. The election is not preemptive: right after the priority change, r2 was DR, r1 BDR and r3 DROther.
+- Verified after bouncing ether2: r1 is DR (priority 200), r2 is BDR, r3 is DROther (priority 0). Neighbors show `dr=10.37.123.1 bdr=10.37.123.2`, and the network LSA is originated by r1 with id 10.37.123.1.
+
+### 5. Cost Tuning
+
+```routeros
+# On r1, r2 and r3:
+/routing ospf interface-template set [find interfaces=ether2] cost=100
+/routing route print detail where dst-address=10.255.37.3/32
+/tool traceroute 10.255.37.3 count=1
+
+# Restore on r1, r2 and r3:
+/routing ospf interface-template set [find interfaces=ether2] cost=1
+```
+
+- Verified: with default costs, r1 reaches 10.255.37.3/32 through two equal paths, `10.37.123.3%ether2` and `10.37.13.2%ether4` (ospf.metric 2). With the segment at cost 100, only `10.37.13.2%ether4` remains.
+- The default interface cost is 1 on every link speed. Cost applies to traffic leaving the interface, so change it at both ends.
+
+### 6. ECMP with Two Equal-Cost Paths
+
+```routeros
+# r1: direct link to r3 costs 2
+/routing ospf interface-template set [find interfaces=ether4] cost=2
+# r3: direct link to r1 costs 2
+/routing ospf interface-template set [find interfaces=ether3] cost=2
+# On r1, r2 and r3: segment costs 5, so it is not cheaper
+/routing ospf interface-template set [find interfaces=ether2] cost=5
+# The path through r2 stays at cost 1 + 1
+
+/ip route print detail where dst-address=10.255.37.3/32
+# Reverse check on r3:
+/ip route print detail where dst-address=10.255.37.1/32
+
+# Export the final configuration:
+/export file=r1_lesson37
+/file print
+```
+
+- Verified on r1: 10.255.37.3/32 has two gateways, `10.37.13.2%ether4` (direct to r3) and `10.37.12.2%ether3` (through r2), both ospf.metric 3, flagged `DAo+`.
+- Reverse on r3: 10.255.37.1/32 via `10.37.23.2%ether4` and `10.37.13.1%ether3`.
+- ECMP only happens when the total costs are exactly equal.
+
+### 7. Lab Scripts in Visual Studio Code
+
+```bash
+cd stage-08-ospf/lesson-37-ospf-network-types-dr-bdr-cost-ecmp
+
+# Check the three running routers and their OSPF state without changing them:
+python3 lablib37.py --status
+
+# Fresh boot and the complete Lesson 37 test sequence:
+python3 run_gt37.py
+```
