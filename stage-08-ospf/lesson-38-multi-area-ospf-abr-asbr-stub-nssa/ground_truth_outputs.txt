@@ -1,0 +1,1889 @@
+
+==================== VERSION ====================
+[r1] /system/resource/print
+uptime: 41s                                       
+                  version: 7.25.3                                    
+               build-time: 2026-12-07 12:09:26                       
+          minimum-version: 7.1                                       
+              free-memory: 46.6MiB                                   
+             total-memory: 256.0MiB                                  
+                      cpu: QEMU                                      
+                cpu-count: 1                                         
+            cpu-frequency: 2400MHz                                   
+                 cpu-load: 9%                                        
+           free-hdd-space: 69.1MiB                                   
+          total-hdd-space: 89.2MiB                                   
+  write-sect-since-reboot: 1672                                      
+         write-sect-total: 1672                                      
+        architecture-name: x86_64                                    
+               board-name: CHR QEMU Standard PC (i440FX + PIIX, 1996)
+                 platform: MikroTik
+
+==================== BASE ADDRESSES r1 ====================
+[r1] /ip/address/print
+Flags: D - DYNAMIC
+Columns: ADDRESS, NETWORK, INTERFACE, VRF
+#   ADDRESS         NETWORK      INTERFACE  VRF 
+0 D 10.0.2.15/24    10.0.2.0     ether1     main
+;;; Loopback
+1   10.255.38.1/32  10.255.38.1  lo         main
+;;; Backbone-To-r2-ABR
+2   10.38.12.1/30   10.38.12.0   ether2     main
+
+==================== BASE INTERFACES r1 ====================
+[r1] /interface/print
+Flags: R - RUNNING
+Columns: NAME, TYPE, ACTUAL-MTU, MAC-ADDRESS
+#   NAME    TYPE      ACTUAL-MTU  MAC-ADDRESS      
+;;; Backbone-To-r2-ABR
+0 R ether1  ether           1500  52:54:00:38:01:01
+1 R ether2  ether           1500  52:54:00:38:01:02
+2 R lo      loopback       65536  00:00:00:00:00:00
+
+==================== BASE ADDRESSES r2 ====================
+[r2] /ip/address/print
+Flags: D - DYNAMIC
+Columns: ADDRESS, NETWORK, INTERFACE, VRF
+#   ADDRESS         NETWORK      INTERFACE  VRF 
+0 D 10.0.2.15/24    10.0.2.0     ether1     main
+;;; Loopback
+1   10.255.38.2/32  10.255.38.2  lo         main
+;;; Backbone-To-r1
+2   10.38.12.2/30   10.38.12.0   ether2     main
+;;; Area1-To-r3
+3   10.38.23.1/30   10.38.23.0   ether3     main
+
+==================== BASE INTERFACES r2 ====================
+[r2] /interface/print
+Flags: R - RUNNING
+Columns: NAME, TYPE, ACTUAL-MTU, MAC-ADDRESS
+#   NAME    TYPE      ACTUAL-MTU  MAC-ADDRESS      
+0 R ether1  ether           1500  52:54:00:38:02:01
+;;; Backbone-To-r1
+1 R ether2  ether           1500  52:54:00:38:02:02
+;;; Area1-To-r3
+2 R ether3  ether           1500  52:54:00:38:02:03
+3 R lo      loopback       65536  00:00:00:00:00:00
+
+==================== BASE ADDRESSES r3 ====================
+[r3] /ip/address/print
+Flags: D - DYNAMIC
+Columns: ADDRESS, NETWORK, INTERFACE, VRF
+#   ADDRESS         NETWORK      INTERFACE  VRF 
+0 D 10.0.2.15/24    10.0.2.0     ether1     main
+;;; Loopback
+1   10.255.38.3/32  10.255.38.3  lo         main
+;;; Area1-To-r2-ABR
+2   10.38.23.2/30   10.38.23.0   ether2     main
+;;; Area1-LAN-0
+3   10.38.1.1/24    10.38.1.0    lan0       main
+;;; Area1-LAN-1
+4   10.38.2.1/24    10.38.2.0    lan1       main
+;;; Area1-LAN-2
+5   10.38.3.1/24    10.38.3.0    lan2       main
+;;; Area1-LAN-3
+6   10.38.4.1/24    10.38.4.0    lan3       main
+
+==================== BASE INTERFACES r3 ====================
+[r3] /interface/print
+Flags: R - RUNNING
+Columns: NAME, TYPE, ACTUAL-MTU, L2MTU, MAC-ADDRESS
+#   NAME    TYPE      ACTUAL-MTU  L2MTU  MAC-ADDRESS      
+0 R ether1  ether           1500         52:54:00:38:03:01
+;;; Area1-To-r2-ABR
+1 R ether2  ether           1500         52:54:00:38:03:02
+;;; Area1-LAN-0
+2 R lan0    bridge          1500  65535  32:CA:45:64:24:E4
+;;; Area1-LAN-1
+3 R lan1    bridge          1500  65535  3A:F9:FA:4C:CB:AF
+;;; Area1-LAN-2
+4 R lan2    bridge          1500  65535  5A:01:9C:84:F9:A4
+;;; Area1-LAN-3
+5 R lan3    bridge          1500  65535  36:6A:6E:F2:63:85
+6 R lo      loopback       65536         00:00:00:00:00:00
+
+==================== LINK PING r1 -> r2 ====================
+[r1] /ping 10.38.12.2 count=2
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 10.38.12.2                                 56  64 8ms935us  
+    1 10.38.12.2                                 56  64 2ms278us  
+    sent=2 received=2 packet-loss=0% min-rtt=2ms278us avg-rtt=5ms606us 
+   max-rtt=8ms935us
+
+==================== LINK PING r2 -> r3 ====================
+[r2] /ping 10.38.23.2 count=2
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 10.38.23.2                                 56  64 10ms600us 
+    1 10.38.23.2                                 56  64 2ms283us  
+    sent=2 received=2 packet-loss=0% min-rtt=2ms283us avg-rtt=6ms441us 
+   max-rtt=10ms600us
+
+==================== S1 r1: /routing/ospf/instance/add name=ospf-v2 version=2 router-id=10.255.38.1 ====================
+[r1] /routing/ospf/instance/add name=ospf-v2 version=2 router-id=10.255.38.1
+
+
+==================== S1 r1: /routing/ospf/area/add name=backbone area-id=0.0.0.0 instance=ospf-v2 ====================
+[r1] /routing/ospf/area/add name=backbone area-id=0.0.0.0 instance=ospf-v2
+
+
+==================== S1 r1: /routing/ospf/interface-template/add area=backbone interfaces=ether2 type=ptp ====================
+[r1] /routing/ospf/interface-template/add area=backbone interfaces=ether2 type=ptp
+
+
+==================== S1 r1: /routing/ospf/interface-template/add area=backbone interfaces=lo passive ====================
+[r1] /routing/ospf/interface-template/add area=backbone interfaces=lo passive
+
+
+==================== S1 r2: /routing/ospf/instance/add name=ospf-v2 version=2 router-id=10.255.38.2 ====================
+[r2] /routing/ospf/instance/add name=ospf-v2 version=2 router-id=10.255.38.2
+
+
+==================== S1 r2: /routing/ospf/area/add name=backbone area-id=0.0.0.0 instance=ospf-v2 ====================
+[r2] /routing/ospf/area/add name=backbone area-id=0.0.0.0 instance=ospf-v2
+
+
+==================== S1 r2: /routing/ospf/area/add name=area1 area-id=0.0.0.1 instance=ospf-v2 type=default ====================
+[r2] /routing/ospf/area/add name=area1 area-id=0.0.0.1 instance=ospf-v2 type=default
+
+
+==================== S1 r2: /routing/ospf/interface-template/add area=backbone interfaces=ether2 type=ptp ====================
+[r2] /routing/ospf/interface-template/add area=backbone interfaces=ether2 type=ptp
+
+
+==================== S1 r2: /routing/ospf/interface-template/add area=area1 interfaces=ether3 type=ptp ====================
+[r2] /routing/ospf/interface-template/add area=area1 interfaces=ether3 type=ptp
+
+
+==================== S1 r2: /routing/ospf/interface-template/add area=backbone interfaces=lo passive ====================
+[r2] /routing/ospf/interface-template/add area=backbone interfaces=lo passive
+
+
+==================== S1 r3: /routing/ospf/instance/add name=ospf-v2 version=2 router-id=10.255.38.3 ====================
+[r3] /routing/ospf/instance/add name=ospf-v2 version=2 router-id=10.255.38.3
+
+
+==================== S1 r3: /routing/ospf/area/add name=area1 area-id=0.0.0.1 instance=ospf-v2 type=default ====================
+[r3] /routing/ospf/area/add name=area1 area-id=0.0.0.1 instance=ospf-v2 type=default
+
+
+==================== S1 r3: /routing/ospf/interface-template/add area=area1 interfaces=ether2 type=ptp ====================
+[r3] /routing/ospf/interface-template/add area=area1 interfaces=ether2 type=ptp
+
+
+==================== S1 r3: /routing/ospf/interface-template/add area=area1 interfaces=lo passive ====================
+[r3] /routing/ospf/interface-template/add area=area1 interfaces=lo passive
+
+
+==================== S1 r3: /routing/ospf/interface-template/add area=area1 interfaces=lan0 passive ====================
+[r3] /routing/ospf/interface-template/add area=area1 interfaces=lan0 passive
+
+
+==================== S1 r3: /routing/ospf/interface-template/add area=area1 interfaces=lan1 passive ====================
+[r3] /routing/ospf/interface-template/add area=area1 interfaces=lan1 passive
+
+
+==================== S1 r3: /routing/ospf/interface-template/add area=area1 interfaces=lan2 passive ====================
+[r3] /routing/ospf/interface-template/add area=area1 interfaces=lan2 passive
+
+
+==================== S1 r3: /routing/ospf/interface-template/add area=area1 interfaces=lan3 passive ====================
+[r3] /routing/ospf/interface-template/add area=area1 interfaces=lan3 passive
+
+
+==================== S1 MULTIAREA NEIGHBORS r1 ====================
+[r1] /routing/ospf/neighbor/print detail
+Flags: D - DYNAMIC
+0 D instance=ospf-v2 area=backbone interface=ether2 address=10.38.12.2
+    router-id=10.255.38.2 state="Full" state-changes=6 adjacency=41s
+    timeout=40s
+
+==================== S1 MULTIAREA NEIGHBORS r2 ====================
+[r2] /routing/ospf/neighbor/print detail
+Flags: D - DYNAMIC
+0 D instance=ospf-v2 area=backbone interface=ether2 address=10.38.12.1
+    router-id=10.255.38.1 state="Full" state-changes=5 adjacency=40s
+    timeout=40s
+ 
+1 D instance=ospf-v2 area=area1 interface=ether3 address=10.38.23.2
+    router-id=10.255.38.3 state="Full" state-changes=6 adjacency=40s
+    timeout=40s
+
+==================== S1 MULTIAREA NEIGHBORS r3 ====================
+[r3] /routing/ospf/neighbor/print detail
+Flags: D - DYNAMIC
+0 D instance=ospf-v2 area=area1 interface=ether2 address=10.38.23.1
+    router-id=10.255.38.2 state="Full" state-changes=5 adjacency=40s
+    timeout=40s
+
+==================== S1 MULTIAREA AREAS r1 ====================
+[r1] /routing/ospf/area/print detail
+0  name="backbone" instance=ospf-v2 area-id=0.0.0.0 type=default
+
+==================== S1 MULTIAREA INSTANCE r1 ====================
+[r1] /routing/ospf/instance/print detail
+0  name="ospf-v2" version=2 vrf=main router-id=10.255.38.1
+
+==================== S1 MULTIAREA AREAS r2 ====================
+[r2] /routing/ospf/area/print detail
+0  name="backbone" instance=ospf-v2 area-id=0.0.0.0 type=default
+ 
+1  name="area1" instance=ospf-v2 area-id=0.0.0.1 type=default
+
+==================== S1 MULTIAREA INSTANCE r2 ====================
+[r2] /routing/ospf/instance/print detail
+0  name="ospf-v2" version=2 vrf=main router-id=10.255.38.2
+
+==================== S1 MULTIAREA AREAS r3 ====================
+[r3] /routing/ospf/area/print detail
+0  name="area1" instance=ospf-v2 area-id=0.0.0.1 type=default
+
+==================== S1 MULTIAREA INSTANCE r3 ====================
+[r3] /routing/ospf/instance/print detail
+0  name="ospf-v2" version=2 vrf=main router-id=10.255.38.3
+
+==================== S1 MULTIAREA OSPF INTERFACES r1 ====================
+[r1] /routing/ospf/interface/print detail
+Flags: D - DYNAMIC
+0  D interface=ether2 address=10.38.12.1%ether2 area=backbone instance-id=0
+     state=ptp type=ptp cost=1 priority=128 retransmit-interval=5s
+     transmit-delay=1s hello-interval=10s dead-interval=40s
+ 
+1  D interface=lo address=10.255.38.1%lo area=backbone instance-id=0
+     state=passive type=broadcast cost=1 priority=128 passive
+     retransmit-interval=5s transmit-delay=1s hello-interval=10s
+     dead-interval=40s
+
+==================== S1 MULTIAREA OSPF INTERFACES r2 ====================
+[r2] /routing/ospf/interface/print detail
+Flags: D - DYNAMIC
+0  D interface=ether2 address=10.38.12.2%ether2 area=backbone instance-id=0
+     state=ptp type=ptp cost=1 priority=128 retransmit-interval=5s
+     transmit-delay=1s hello-interval=10s dead-interval=40s
+ 
+1  D interface=ether3 address=10.38.23.1%ether3 area=area1 instance-id=0
+     state=ptp type=ptp cost=1 priority=128 retransmit-interval=5s
+     transmit-delay=1s hello-interval=10s dead-interval=40s
+ 
+2  D interface=lo address=10.255.38.2%lo area=backbone instance-id=0
+     state=passive type=broadcast cost=1 priority=128 passive
+     retransmit-interval=5s transmit-delay=1s hello-interval=10s
+     dead-interval=40s
+
+==================== S1 MULTIAREA OSPF INTERFACES r3 ====================
+[r3] /routing/ospf/interface/print detail
+Flags: D - DYNAMIC
+0  D interface=ether2 address=10.38.23.2%ether2 area=area1 instance-id=0
+     state=ptp type=ptp cost=1 priority=128 retransmit-interval=5s
+     transmit-delay=1s hello-interval=10s dead-interval=40s
+ 
+1  D interface=lo address=10.255.38.3%lo area=area1 instance-id=0 state=passive
+     type=broadcast cost=1 priority=128 passive retransmit-interval=5s
+     transmit-delay=1s hello-interval=10s dead-interval=40s
+ 
+2  D interface=lan0 address=10.38.1.1%lan0 area=area1 instance-id=0
+     state=passive type=broadcast cost=1 priority=128 passive
+     retransmit-interval=5s transmit-delay=1s hello-interval=10s
+     dead-interval=40s
+ 
+3  D interface=lan1 address=10.38.2.1%lan1 area=area1 instance-id=0
+     state=passive type=broadcast cost=1 priority=128 passive
+     retransmit-interval=5s transmit-delay=1s hello-interval=10s
+     dead-interval=40s
+ 
+4  D interface=lan2 address=10.38.3.1%lan2 area=area1 instance-id=0
+     state=passive type=broadcast cost=1 priority=128 passive
+     retransmit-interval=5s transmit-delay=1s hello-interval=10s
+     dead-interval=40s
+ 
+5  D interface=lan3 address=10.38.4.1%lan3 area=area1 instance-id=0
+     state=passive type=broadcast cost=1 priority=128 passive
+     retransmit-interval=5s transmit-delay=1s hello-interval=10s
+     dead-interval=40s
+
+==================== S1 MULTIAREA LSDB r2 ====================
+[r2] /routing/ospf/lsa/print
+Flags: S - SELF-ORIGINATED; D - DYNAMIC
+ 0   D instance=ospf-v2 area=backbone type="router" originator=10.255.38.1
+       id=10.255.38.1 sequence=0x80000003 age=41 checksum=0xAB48 body=
+          options=E
+              type=p2p id=10.255.38.2 data=10.38.12.1 metric=1
+              type=stub id=10.38.12.0 data=255.255.255.252 metric=1
+              type=stub id=10.255.38.1 data=255.255.255.255 metric=1
+ 
+ 1  SD instance=ospf-v2 area=backbone type="router" originator=10.255.38.2
+       id=10.255.38.2 sequence=0x80000003 age=33 checksum=0xC42B body=
+          options=E bits=B
+              type=p2p id=10.255.38.1 data=10.38.12.2 metric=1
+              type=stub id=10.38.12.0 data=255.255.255.252 metric=1
+              type=stub id=10.255.38.2 data=255.255.255.255 metric=1
+ 
+ 2  SD instance=ospf-v2 area=backbone type="inter-area-prefix"
+       originator=10.255.38.2 id=10.38.1.0 sequence=0x80000001 age=32
+       checksum=0xB641 body=
+          netmask=255.255.255.0
+          metric=2
+ 
+ 3  SD instance=ospf-v2 area=backbone type="inter-area-prefix"
+       originator=10.255.38.2 id=10.38.2.0 sequence=0x80000001 age=32
+       checksum=0xAB4B body=
+          netmask=255.255.255.0
+          metric=2
+ 
+ 4  SD instance=ospf-v2 area=backbone type="inter-area-prefix"
+       originator=10.255.38.2 id=10.38.3.0 sequence=0x80000001 age=32
+       checksum=0xA055 body=
+          netmask=255.255.255.0
+          metric=2
+ 
+ 5  SD instance=ospf-v2 area=backbone type="inter-area-prefix"
+       originator=10.255.38.2 id=10.38.4.0 sequence=0x80000001 age=32
+       checksum=0x955F body=
+          netmask=255.255.255.0
+          metric=2
+ 
+ 6  SD instance=ospf-v2 area=backbone type="inter-area-prefix"
+       originator=10.255.38.2 id=10.38.23.0 sequence=0x80000001 age=39
+       checksum=0xA73E body=
+          netmask=255.255.255.252
+          metric=1
+ 
+ 7  SD instance=ospf-v2 area=backbone type="inter-area-prefix"
+       originator=10.255.38.2 id=10.255.38.3 sequence=0x80000001 age=32
+       checksum=0xC92C body=
+          netmask=255.255.255.255
+          metric=2
+ 
+ 8  SD instance=ospf-v2 area=area1 type="router" originator=10.255.38.2
+       id=10.255.38.2 sequence=0x80000003 age=33 checksum=0x1EFD body=
+          options=E bits=B
+              type=p2p id=10.255.38.3 data=10.38.23.1 metric=1
+              type=stub id=10.38.23.0 data=255.255.255.252 metric=1
+ 
+ 9   D instance=ospf-v2 area=area1 type="router" originator=10.255.38.3
+       id=10.255.38.3 sequence=0x80000003 age=40 checksum=0xCCFA body=
+          options=E
+              type=p2p id=10.255.38.2 data=10.38.23.2 metric=1
+              type=stub id=10.38.1.0 data=255.255.255.0 metric=1
+              type=stub id=10.38.2.0 data=255.255.255.0 metric=1
+              type=stub id=10.38.3.0 data=255.255.255.0 metric=1
+              type=stub id=10.38.4.0 data=255.255.255.0 metric=1
+              type=stub id=10.38.23.0 data=255.255.255.252 metric=1
+              type=stub id=10.255.38.3 data=255.255.255.255 metric=1
+ 
+10  SD instance=ospf-v2 area=area1 type="inter-area-prefix"
+       originator=10.255.38.2 id=10.38.12.0 sequence=0x80000001 age=39
+       checksum=0x21CF body=
+          netmask=255.255.255.252
+          metric=1
+ 
+11  SD instance=ospf-v2 area=area1 type="inter-area-prefix"
+       originator=10.255.38.2 id=10.255.38.1 sequence=0x80000001 age=32
+       checksum=0xDD1A body=
+          netmask=255.255.255.255
+          metric=2
+ 
+12  SD instance=ospf-v2 area=area1 type="inter-area-prefix"
+       originator=10.255.38.2 id=10.255.38.2 sequence=0x80000001 age=39
+       checksum=0xC92E body=
+          netmask=255.255.255.255
+          metric=1
+
+==================== S1 MULTIAREA LSDB r1 ====================
+[r1] /routing/ospf/lsa/print
+Flags: S - SELF-ORIGINATED; D - DYNAMIC
+0  SD instance=ospf-v2 area=backbone type="router" originator=10.255.38.1
+      id=10.255.38.1 sequence=0x80000003 age=34 checksum=0xAB48 body=
+         options=E
+             type=p2p id=10.255.38.2 data=10.38.12.1 metric=1
+             type=stub id=10.38.12.0 data=255.255.255.252 metric=1
+             type=stub id=10.255.38.1 data=255.255.255.255 metric=1
+ 
+1   D instance=ospf-v2 area=backbone type="router" originator=10.255.38.2
+      id=10.255.38.2 sequence=0x80000003 age=40 checksum=0xC42B body=
+         options=E bits=B
+             type=p2p id=10.255.38.1 data=10.38.12.2 metric=1
+             type=stub id=10.38.12.0 data=255.255.255.252 metric=1
+             type=stub id=10.255.38.2 data=255.255.255.255 metric=1
+ 
+2   D instance=ospf-v2 area=backbone type="inter-area-prefix"
+      originator=10.255.38.2 id=10.38.1.0 sequence=0x80000001 age=38
+      checksum=0xB641 body=
+         netmask=255.255.255.0
+         metric=2
+ 
+3   D instance=ospf-v2 area=backbone type="inter-area-prefix"
+      originator=10.255.38.2 id=10.38.2.0 sequence=0x80000001 age=38
+      checksum=0xAB4B body=
+         netmask=255.255.255.0
+         metric=2
+ 
+4   D instance=ospf-v2 area=backbone type="inter-area-prefix"
+      originator=10.255.38.2 id=10.38.3.0 sequence=0x80000001 age=38
+      checksum=0xA055 body=
+         netmask=255.255.255.0
+         metric=2
+ 
+5   D instance=ospf-v2 area=backbone type="inter-area-prefix"
+      originator=10.255.38.2 id=10.38.4.0 sequence=0x80000001 age=38
+      checksum=0x955F body=
+         netmask=255.255.255.0
+         metric=2
+ 
+6   D instance=ospf-v2 area=backbone type="inter-area-prefix"
+      originator=10.255.38.2 id=10.38.23.0 sequence=0x80000001 age=45
+      checksum=0xA73E body=
+         netmask=255.255.255.252
+         metric=1
+ 
+7   D instance=ospf-v2 area=backbone type="inter-area-prefix"
+      originator=10.255.38.2 id=10.255.38.3 sequence=0x80000001 age=38
+      checksum=0xC92C body=
+         netmask=255.255.255.255
+         metric=2
+
+==================== S1 MULTIAREA LSDB r3 ====================
+[r3] /routing/ospf/lsa/print
+Flags: S - SELF-ORIGINATED; D - DYNAMIC
+0   D instance=ospf-v2 area=area1 type="router" originator=10.255.38.2
+      id=10.255.38.2 sequence=0x80000003 age=40 checksum=0x1EFD body=
+         options=E bits=B
+             type=p2p id=10.255.38.3 data=10.38.23.1 metric=1
+             type=stub id=10.38.23.0 data=255.255.255.252 metric=1
+ 
+1  SD instance=ospf-v2 area=area1 type="router" originator=10.255.38.3
+      id=10.255.38.3 sequence=0x80000003 age=33 checksum=0xCCFA body=
+         options=E
+             type=p2p id=10.255.38.2 data=10.38.23.2 metric=1
+             type=stub id=10.38.1.0 data=255.255.255.0 metric=1
+             type=stub id=10.38.2.0 data=255.255.255.0 metric=1
+             type=stub id=10.38.3.0 data=255.255.255.0 metric=1
+             type=stub id=10.38.4.0 data=255.255.255.0 metric=1
+             type=stub id=10.38.23.0 data=255.255.255.252 metric=1
+             type=stub id=10.255.38.3 data=255.255.255.255 metric=1
+ 
+2   D instance=ospf-v2 area=area1 type="inter-area-prefix"
+      originator=10.255.38.2 id=10.38.12.0 sequence=0x80000001 age=45
+      checksum=0x21CF body=
+         netmask=255.255.255.252
+         metric=1
+ 
+3   D instance=ospf-v2 area=area1 type="inter-area-prefix"
+      originator=10.255.38.2 id=10.255.38.1 sequence=0x80000001 age=38
+      checksum=0xDD1A body=
+         netmask=255.255.255.255
+         metric=2
+ 
+4   D instance=ospf-v2 area=area1 type="inter-area-prefix"
+      originator=10.255.38.2 id=10.255.38.2 sequence=0x80000001 age=45
+      checksum=0xC92E body=
+         netmask=255.255.255.255
+         metric=1
+
+==================== S1 MULTIAREA OSPF ROUTES r1 ====================
+[r1] /ip/route/print detail where ospf
+Flags: D - DYNAMIC; A - ACTIVE; o - OSPF
+DAo dst-address=10.38.1.0/24 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.2.0/24 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.3.0/24 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.4.0/24 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.23.0/30 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.2/32 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.3/32 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+
+==================== S1 MULTIAREA OSPF ROUTES r2 ====================
+[r2] /ip/route/print detail where ospf
+Flags: D - DYNAMIC; A - ACTIVE; o - OSPF
+DAo dst-address=10.38.1.0/24 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.2.0/24 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.3.0/24 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.4.0/24 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.1/32 routing-table=main gateway=10.38.12.1%ether2
+    immediate-gw=10.38.12.1%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.3/32 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+
+==================== S1 MULTIAREA OSPF ROUTES r3 ====================
+[r3] /ip/route/print detail where ospf
+Flags: D - DYNAMIC; A - ACTIVE; o - OSPF
+DAo dst-address=10.38.12.0/30 routing-table=main gateway=10.38.23.1%ether2
+    immediate-gw=10.38.23.1%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.1/32 routing-table=main gateway=10.38.23.1%ether2
+    immediate-gw=10.38.23.1%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.2/32 routing-table=main gateway=10.38.23.1%ether2
+    immediate-gw=10.38.23.1%ether2 distance=110 scope=20 target-scope=10
+
+==================== S1 MULTIAREA PING r3 -> 10.255.38.1 ====================
+[r3] /ping 10.255.38.1 count=3 src-address=10.38.0.1
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0                                                              could not...
+    1                                                              could not...
+    2                                                              could not...
+    sent=3 received=0 packet-loss=100%
+
+==================== S1 MULTIAREA PING r1 -> 10.38.3.1 ====================
+[r1] /ping 10.38.3.1 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 10.38.3.1                                  56  63 3ms333us  
+    1 10.38.3.1                                  56  63 2ms203us  
+    2 10.38.3.1                                  56  63 1ms901us  
+    sent=3 received=3 packet-loss=0% min-rtt=1ms901us avg-rtt=2ms479us 
+   max-rtt=3ms333us
+
+==================== EXPORT s1_multiarea ====================
+saved ground_truth/*_s1_multiarea.rsc
+
+==================== S2 RANGE r2: /routing/ospf/area/range/add area=area1 prefix=10.38.0.0/22 advertise=yes ====================
+[r2] /routing/ospf/area/range/add area=area1 prefix=10.38.0.0/22 advertise=yes
+
+
+==================== S2 RANGE r2 ranges ====================
+[r2] /routing/ospf/area/range/print detail
+Flags: A - ADVERTISE
+0 A area=area1 prefix=10.38.0.0/22 advertise=yes
+
+==================== S2 RANGE OSPF ROUTES r1 ====================
+[r1] /ip/route/print detail where ospf
+Flags: D - DYNAMIC; A - ACTIVE; o - OSPF
+DAo dst-address=10.38.0.0/22 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.4.0/24 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.23.0/30 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.2/32 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.3/32 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+
+==================== S2 RANGE OSPF ROUTES r2 ====================
+[r2] /ip/route/print detail where ospf
+Flags: D - DYNAMIC; A - ACTIVE; o - OSPF
+DAo dst-address=10.38.1.0/24 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.2.0/24 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.3.0/24 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.4.0/24 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.1/32 routing-table=main gateway=10.38.12.1%ether2
+    immediate-gw=10.38.12.1%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.3/32 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+
+==================== S2 RANGE LSDB r1 where type=inter-area-prefix ====================
+[r1] /routing/ospf/lsa/print where type=inter-area-prefix
+Flags: D - DYNAMIC
+8 D instance=ospf-v2 area=backbone type="inter-area-prefix"
+    originator=10.255.38.2 id=10.38.0.0 sequence=0x80000001 age=15
+    checksum=0xB249 body=
+       netmask=255.255.252.0
+       metric=2
+ 
+5 D instance=ospf-v2 area=backbone type="inter-area-prefix"
+    originator=10.255.38.2 id=10.38.4.0 sequence=0x80000001 age=65
+    checksum=0x955F body=
+       netmask=255.255.255.0
+       metric=2
+ 
+6 D instance=ospf-v2 area=backbone type="inter-area-prefix"
+    originator=10.255.38.2 id=10.38.23.0 sequence=0x80000001 age=71
+    checksum=0xA73E body=
+       netmask=255.255.255.252
+       metric=1
+ 
+7 D instance=ospf-v2 area=backbone type="inter-area-prefix"
+    originator=10.255.38.2 id=10.255.38.3 sequence=0x80000001 age=65
+    checksum=0xC92C body=
+       netmask=255.255.255.255
+       metric=2
+
+==================== S2 RANGE r2 blackhole routes ====================
+[r2] /ip/route/print detail where blackhole
+
+
+==================== S2 RANGE r2 routing routes (look for discard/blackhole) ====================
+[r2] /routing/route/print detail
+Flags: A - ACTIVE; c - CONNECT, o - OSPF
+Ac afi=ip contribution=active dst-address=10.0.2.0/24 routing-table=main
+   gateway=ether1 immediate-gw=ether1 distance=0 scope=10 target-scope=5
+   belongs-to="connected" local-address=10.0.2.15%ether1
+   debug.fwp-ptr=0x202C21E0
+ 
+Ao afi=ip contribution=active dst-address=10.38.1.0/24 routing-table=main
+   gateway=10.38.23.2%ether3 immediate-gw=10.38.23.2%ether3 distance=110
+   scope=20 target-scope=10 belongs-to="ospf-v2" ospf.metric=2 .type=intra
+   debug.fwp-ptr=0x202C2300
+ 
+Ao afi=ip contribution=active dst-address=10.38.2.0/24 routing-table=main
+   gateway=10.38.23.2%ether3 immediate-gw=10.38.23.2%ether3 distance=110
+   scope=20 target-scope=10 belongs-to="ospf-v2" ospf.metric=2 .type=intra
+   debug.fwp-ptr=0x202C2300
+ 
+Ao afi=ip contribution=active dst-address=10.38.3.0/24 routing-table=main
+   gateway=10.38.23.2%ether3 immediate-gw=10.38.23.2%ether3 distance=110
+   scope=20 target-scope=10 belongs-to="ospf-v2" ospf.metric=2 .type=intra
+   debug.fwp-ptr=0x202C2300
+ 
+Ao afi=ip contribution=active dst-address=10.38.4.0/24 routing-table=main
+   gateway=10.38.23.2%ether3 immediate-gw=10.38.23.2%ether3 distance=110
+   scope=20 target-scope=10 belongs-to="ospf-v2" ospf.metric=2 .type=intra
+   debug.fwp-ptr=0x202C2300
+ 
+Ac afi=ip contribution=active dst-address=10.38.12.0/30 routing-table=main
+   gateway=ether2 immediate-gw=ether2 distance=0 scope=10 target-scope=5
+   belongs-to="connected" local-address=10.38.12.2%ether2
+   debug.fwp-ptr=0x202C2240
+ 
+Ac afi=ip contribution=active dst-address=10.38.23.0/30 routing-table=main
+   gateway=ether3 immediate-gw=ether3 distance=0 scope=10 target-scope=5
+   belongs-to="connected" local-address=10.38.23.1%ether3
+   debug.fwp-ptr=0x202C22A0
+ 
+Ao afi=ip contribution=active dst-address=10.255.38.1/32 routing-table=main
+   gateway=10.38.12.1%ether2 immediate-gw=10.38.12.1%ether2 distance=110
+   scope=20 target-scope=10 belongs-to="ospf-v2" ospf.metric=2 .type=intra
+   debug.fwp-ptr=0x202C2360
+ 
+Ac afi=ip contribution=active dst-address=10.255.38.2/32 routing-table=main
+   gateway=lo immediate-gw=lo distance=0 scope=10 target-scope=5
+   belongs-to="connected" local-address=10.255.38.2%lo debug.fwp-ptr=0x202C2180
+ 
+Ao afi=ip contribution=active dst-address=10.255.38.3/32 routing-table=main
+   gateway=10.38.23.2%ether3 immediate-gw=10.38.23.2%ether3 distance=110
+   scope=20 target-scope=10 belongs-to="ospf-v2" ospf.metric=2 .type=intra
+   debug.fwp-ptr=0x202C2300
+ 
+Ac afi=ipv6 contribution=active dst-address=::1/128 routing-table=main
+   gateway=lo immediate-gw=lo distance=0 scope=10 target-scope=5
+   belongs-to="connected" local-address=::1%lo debug.fwp-ptr=0x202C2000
+ 
+Ac afi=ipv6 contribution=active dst-address=fe80::%ether1/64 routing-table=main
+   gateway=ether1 immediate-gw=ether1 distance=0 scope=10 target-scope=5
+   belongs-to="connected" local-address=fe80::5054:ff:fe38:201%ether1
+   debug.fwp-ptr=0x202C2060
+ 
+Ac afi=ipv6 contribution=active dst-address=fe80::%ether2/64 routing-table=main
+   gateway=ether2 immediate-gw=ether2 distance=0 scope=10 target-scope=5
+   belongs-to="connected" local-address=fe80::5054:ff:fe38:202%ether2
+   debug.fwp-ptr=0x202C2120
+ 
+Ac afi=ipv6 contribution=active dst-address=fe80::%ether3/64 routing-table=main
+   gateway=ether3 immediate-gw=ether3 distance=0 scope=10 target-scope=5
+   belongs-to="connected" local-address=fe80::5054:ff:fe38:203%ether3
+   debug.fwp-ptr=0x202C20C0
+ 
+A  afi=link contribution=active dst-address=lo routing-table=main distance=0
+   belongs-to="interface"
+ 
+A  afi=link contribution=active dst-address=ether1 routing-table=main
+   distance=0 belongs-to="interface"
+ 
+A  afi=link contribution=active dst-address=ether2 routing-table=main
+   distance=0 belongs-to="interface"
+ 
+A  afi=link contribution=active dst-address=ether3 routing-table=main
+   distance=0 belongs-to="interface"
+
+==================== S2 RANGE r2 all ip routes ====================
+[r2] /ip/route/print detail
+Flags: D - DYNAMIC; A - ACTIVE; c - CONNECT, o - OSPF
+DAc dst-address=10.0.2.0/24 routing-table=main gateway=ether1
+    immediate-gw=ether1 distance=0 scope=10 target-scope=5
+    local-address=10.0.2.15%ether1
+ 
+DAo dst-address=10.38.1.0/24 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.2.0/24 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.3.0/24 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.4.0/24 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+ 
+DAc dst-address=10.38.12.0/30 routing-table=main gateway=ether2
+    immediate-gw=ether2 distance=0 scope=10 target-scope=5
+    local-address=10.38.12.2%ether2
+ 
+DAc dst-address=10.38.23.0/30 routing-table=main gateway=ether3
+    immediate-gw=ether3 distance=0 scope=10 target-scope=5
+    local-address=10.38.23.1%ether3
+ 
+DAo dst-address=10.255.38.1/32 routing-table=main gateway=10.38.12.1%ether2
+    immediate-gw=10.38.12.1%ether2 distance=110 scope=20 target-scope=10
+ 
+DAc dst-address=10.255.38.2/32 routing-table=main gateway=lo immediate-gw=lo
+    distance=0 scope=10 target-scope=5 local-address=10.255.38.2%lo
+ 
+DAo dst-address=10.255.38.3/32 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+
+==================== S2 RANGE PING r1 -> 10.38.2.1 ====================
+[r1] /ping 10.38.2.1 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 10.38.2.1                                  56  63 1ms892us  
+    1 10.38.2.1                                  56  63 2ms68us   
+    2 10.38.2.1                                  56  63 1ms745us  
+    sent=3 received=3 packet-loss=0% min-rtt=1ms745us avg-rtt=1ms901us 
+   max-rtt=2ms68us
+
+==================== S2 RANGE unused part? network address PING r1 -> 10.38.0.0 ====================
+[r1] /ping 10.38.0.0 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 10.38.12.2                                 84  64 3ms957us   net unrea...
+    1 10.38.12.2                                 84  64 1ms629us   net unrea...
+    2 10.38.12.2                                 84  64 1ms692us   net unrea...
+    sent=3 received=0 packet-loss=100%
+
+==================== EXPORT s2_range ====================
+saved ground_truth/*_s2_range.rsc
+
+==================== S2 RANGE advertise=no r2: /routing/ospf/area/range/set [find prefix=10.38.0.0/22] advertise=no ====================
+[r2] /routing/ospf/area/range/set [find prefix=10.38.0.0/22] advertise=no
+
+
+==================== S2 RANGE ADVERTISE=NO OSPF ROUTES r1 ====================
+[r1] /ip/route/print detail where ospf
+Flags: D - DYNAMIC; A - ACTIVE; o - OSPF
+DAo dst-address=10.38.4.0/24 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.23.0/30 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.2/32 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.3/32 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+
+==================== S2 RANGE ADVERTISE=NO PING r1 -> 10.38.2.1 ====================
+[r1] /ping 10.38.2.1 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0                                                              no route ...
+    1                                                              no route ...
+    2                                                              no route ...
+    sent=3 received=0 packet-loss=100%
+
+==================== S2 RANGE remove r2: /routing/ospf/area/range/remove [find] ====================
+[r2] /routing/ospf/area/range/remove [find]
+
+
+==================== S2 RANGE REMOVED OSPF ROUTES r1 ====================
+[r1] /ip/route/print detail where ospf
+Flags: D - DYNAMIC; A - ACTIVE; o - OSPF
+DAo dst-address=10.38.1.0/24 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.2.0/24 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.3.0/24 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.4.0/24 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.23.0/30 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.2/32 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.3/32 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+
+==================== S3 ASBR r1: /ip/route/add dst-address=172.16.38.0/24 blackhole comment=External-Net-A ====================
+[r1] /ip/route/add dst-address=172.16.38.0/24 blackhole comment=External-Net-A
+
+
+==================== S3 ASBR r1: /ip/route/add dst-address=172.16.39.0/24 blackhole comment=External-Net-B ====================
+[r1] /ip/route/add dst-address=172.16.39.0/24 blackhole comment=External-Net-B
+
+
+==================== S3 ASBR r1: /routing/ospf/instance/set [find name=ospf-v2] redistribute=static ====================
+[r1] /routing/ospf/instance/set [find name=ospf-v2] redistribute=static
+
+
+==================== S3 ASBR AREAS r1 ====================
+[r1] /routing/ospf/area/print detail
+0  name="backbone" instance=ospf-v2 area-id=0.0.0.0 type=default
+
+==================== S3 ASBR INSTANCE r1 ====================
+[r1] /routing/ospf/instance/print detail
+0  name="ospf-v2" version=2 vrf=main router-id=10.255.38.1 redistribute=static
+
+==================== S3 ASBR AREAS r2 ====================
+[r2] /routing/ospf/area/print detail
+0  name="backbone" instance=ospf-v2 area-id=0.0.0.0 type=default
+ 
+1  name="area1" instance=ospf-v2 area-id=0.0.0.1 type=default
+
+==================== S3 ASBR INSTANCE r2 ====================
+[r2] /routing/ospf/instance/print detail
+0  name="ospf-v2" version=2 vrf=main router-id=10.255.38.2
+
+==================== S3 ASBR AREAS r3 ====================
+[r3] /routing/ospf/area/print detail
+0  name="area1" instance=ospf-v2 area-id=0.0.0.1 type=default
+
+==================== S3 ASBR INSTANCE r3 ====================
+[r3] /routing/ospf/instance/print detail
+0  name="ospf-v2" version=2 vrf=main router-id=10.255.38.3
+
+==================== S3 ASBR OSPF ROUTES r1 ====================
+[r1] /ip/route/print detail where ospf
+Flags: D - DYNAMIC; A - ACTIVE; o - OSPF
+DAo dst-address=10.38.1.0/24 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.2.0/24 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.3.0/24 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.4.0/24 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.23.0/30 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.2/32 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.3/32 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+
+==================== S3 ASBR OSPF ROUTES r2 ====================
+[r2] /ip/route/print detail where ospf
+Flags: D - DYNAMIC; A - ACTIVE; o - OSPF
+DAo dst-address=10.38.1.0/24 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.2.0/24 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.3.0/24 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.4.0/24 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.1/32 routing-table=main gateway=10.38.12.1%ether2
+    immediate-gw=10.38.12.1%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.3/32 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=172.16.38.0/24 routing-table=main gateway=10.38.12.1%ether2
+    immediate-gw=10.38.12.1%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=172.16.39.0/24 routing-table=main gateway=10.38.12.1%ether2
+    immediate-gw=10.38.12.1%ether2 distance=110 scope=20 target-scope=10
+
+==================== S3 ASBR OSPF ROUTES r3 ====================
+[r3] /ip/route/print detail where ospf
+Flags: D - DYNAMIC; A - ACTIVE; o - OSPF
+DAo dst-address=10.38.12.0/30 routing-table=main gateway=10.38.23.1%ether2
+    immediate-gw=10.38.23.1%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.1/32 routing-table=main gateway=10.38.23.1%ether2
+    immediate-gw=10.38.23.1%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.2/32 routing-table=main gateway=10.38.23.1%ether2
+    immediate-gw=10.38.23.1%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=172.16.38.0/24 routing-table=main gateway=10.38.23.1%ether2
+    immediate-gw=10.38.23.1%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=172.16.39.0/24 routing-table=main gateway=10.38.23.1%ether2
+    immediate-gw=10.38.23.1%ether2 distance=110 scope=20 target-scope=10
+
+==================== S3 ASBR LSDB r3 where type=external ====================
+[r3] /routing/ospf/lsa/print where type=external
+Flags: D - DYNAMIC
+5 D instance=ospf-v2 type="external" originator=10.255.38.1 id=172.16.38.0
+    sequence=0x80000001 age=22 checksum=0xD469 body=
+       options=E
+       netmask=255.255.255.0
+       forwarding-address=0.0.0.0
+       metric=1 type-1
+       route-tag=0
+ 
+6 D instance=ospf-v2 type="external" originator=10.255.38.1 id=172.16.39.0
+    sequence=0x80000001 age=22 checksum=0xC973 body=
+       options=E
+       netmask=255.255.255.0
+       forwarding-address=0.0.0.0
+       metric=1 type-1
+       route-tag=0
+
+==================== S3 ASBR LSDB r3 ====================
+[r3] /routing/ospf/lsa/print
+Flags: S - SELF-ORIGINATED; D - DYNAMIC
+0   D instance=ospf-v2 type="external" originator=10.255.38.1 id=172.16.38.0
+      sequence=0x80000001 age=22 checksum=0xD469 body=
+         options=E
+         netmask=255.255.255.0
+         forwarding-address=0.0.0.0
+         metric=1 type-1
+         route-tag=0
+ 
+1   D instance=ospf-v2 type="external" originator=10.255.38.1 id=172.16.39.0
+      sequence=0x80000001 age=22 checksum=0xC973 body=
+         options=E
+         netmask=255.255.255.0
+         forwarding-address=0.0.0.0
+         metric=1 type-1
+         route-tag=0
+ 
+2   D instance=ospf-v2 area=area1 type="router" originator=10.255.38.2
+      id=10.255.38.2 sequence=0x80000003 age=128 checksum=0x1EFD body=
+         options=E bits=B
+             type=p2p id=10.255.38.3 data=10.38.23.1 metric=1
+             type=stub id=10.38.23.0 data=255.255.255.252 metric=1
+ 
+3  SD instance=ospf-v2 area=area1 type="router" originator=10.255.38.3
+      id=10.255.38.3 sequence=0x80000003 age=122 checksum=0xCCFA body=
+         options=E
+             type=p2p id=10.255.38.2 data=10.38.23.2 metric=1
+             type=stub id=10.38.1.0 data=255.255.255.0 metric=1
+             type=stub id=10.38.2.0 data=255.255.255.0 metric=1
+             type=stub id=10.38.3.0 data=255.255.255.0 metric=1
+             type=stub id=10.38.4.0 data=255.255.255.0 metric=1
+             type=stub id=10.38.23.0 data=255.255.255.252 metric=1
+             type=stub id=10.255.38.3 data=255.255.255.255 metric=1
+ 
+4   D instance=ospf-v2 area=area1 type="inter-area-prefix"
+      originator=10.255.38.2 id=10.38.12.0 sequence=0x80000001 age=133
+      checksum=0x21CF body=
+         netmask=255.255.255.252
+         metric=1
+ 
+5   D instance=ospf-v2 area=area1 type="inter-area-prefix"
+      originator=10.255.38.2 id=10.255.38.1 sequence=0x80000001 age=127
+      checksum=0xDD1A body=
+         netmask=255.255.255.255
+         metric=2
+ 
+6   D instance=ospf-v2 area=area1 type="inter-area-prefix"
+      originator=10.255.38.2 id=10.255.38.2 sequence=0x80000001 age=133
+      checksum=0xC92E body=
+         netmask=255.255.255.255
+         metric=1
+ 
+7   D instance=ospf-v2 area=area1 type="inter-area-router"
+      originator=10.255.38.2 id=10.255.38.1 sequence=0x80000001 age=21
+      checksum=0xC532 body=metric=1
+
+==================== S3 ASBR PING r3 -> 172.16.38.1 ====================
+[r3] /ping 172.16.38.1 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 172.16.38.1                                                  timeout     
+    1 172.16.38.1                                                  timeout     
+    2 172.16.38.1                                                  timeout     
+    sent=3 received=0 packet-loss=100%
+
+==================== EXPORT s3_asbr ====================
+saved ground_truth/*_s3_asbr.rsc
+
+==================== S4 MISMATCH r2: /routing/ospf/area/set [find name=area1] type=stub default-cost=10 ====================
+[r2] /routing/ospf/area/set [find name=area1] type=stub default-cost=10
+
+
+==================== S4 MISMATCH NEIGHBORS r2 ====================
+[r2] /routing/ospf/neighbor/print detail
+Flags: D - DYNAMIC
+0 D instance=ospf-v2 area=backbone interface=ether2 address=10.38.12.1
+    router-id=10.255.38.1 state="Full" state-changes=5 adjacency=3m7s
+    timeout=33s
+
+==================== S4 MISMATCH NEIGHBORS r3 ====================
+[r3] /routing/ospf/neighbor/print detail
+
+
+==================== S4 MISMATCH OSPF ROUTES r3 ====================
+[r3] /ip/route/print detail where ospf
+
+
+==================== S4 FIX stub on r3 r3: /routing/ospf/area/set [find name=area1] type=stub ====================
+[r3] /routing/ospf/area/set [find name=area1] type=stub
+
+
+==================== S4 STUB NEIGHBORS r2 ====================
+[r2] /routing/ospf/neighbor/print detail
+Flags: D - DYNAMIC
+0 D instance=ospf-v2 area=backbone interface=ether2 address=10.38.12.1
+    router-id=10.255.38.1 state="Full" state-changes=5 adjacency=3m58s
+    timeout=32s
+ 
+1 D instance=ospf-v2 area=area1 interface=ether3 address=10.38.23.2
+    router-id=10.255.38.3 state="Full" state-changes=6 adjacency=41s
+    timeout=40s
+
+==================== S4 STUB NEIGHBORS r3 ====================
+[r3] /routing/ospf/neighbor/print detail
+Flags: D - DYNAMIC
+0 D instance=ospf-v2 area=area1 interface=ether2 address=10.38.23.1
+    router-id=10.255.38.2 state="Full" state-changes=5 adjacency=41s
+    timeout=39s
+
+==================== S5 STUB AREAS r1 ====================
+[r1] /routing/ospf/area/print detail
+0  name="backbone" instance=ospf-v2 area-id=0.0.0.0 type=default
+
+==================== S5 STUB INSTANCE r1 ====================
+[r1] /routing/ospf/instance/print detail
+0  name="ospf-v2" version=2 vrf=main router-id=10.255.38.1 redistribute=static
+
+==================== S5 STUB AREAS r2 ====================
+[r2] /routing/ospf/area/print detail
+0  name="backbone" instance=ospf-v2 area-id=0.0.0.0 type=default
+ 
+1  name="area1" instance=ospf-v2 area-id=0.0.0.1 type=stub default-cost=10
+
+==================== S5 STUB INSTANCE r2 ====================
+[r2] /routing/ospf/instance/print detail
+0  name="ospf-v2" version=2 vrf=main router-id=10.255.38.2
+
+==================== S5 STUB AREAS r3 ====================
+[r3] /routing/ospf/area/print detail
+0  name="area1" instance=ospf-v2 area-id=0.0.0.1 type=stub
+
+==================== S5 STUB INSTANCE r3 ====================
+[r3] /routing/ospf/instance/print detail
+0  name="ospf-v2" version=2 vrf=main router-id=10.255.38.3
+
+==================== S5 STUB OSPF ROUTES r1 ====================
+[r1] /ip/route/print detail where ospf
+Flags: D - DYNAMIC; A - ACTIVE; o - OSPF
+DAo dst-address=10.38.1.0/24 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.2.0/24 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.3.0/24 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.4.0/24 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.23.0/30 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.2/32 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.3/32 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+
+==================== S5 STUB OSPF ROUTES r2 ====================
+[r2] /ip/route/print detail where ospf
+Flags: D - DYNAMIC; A - ACTIVE; o - OSPF
+DAo dst-address=10.38.1.0/24 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.2.0/24 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.3.0/24 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.4.0/24 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.1/32 routing-table=main gateway=10.38.12.1%ether2
+    immediate-gw=10.38.12.1%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.3/32 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=172.16.38.0/24 routing-table=main gateway=10.38.12.1%ether2
+    immediate-gw=10.38.12.1%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=172.16.39.0/24 routing-table=main gateway=10.38.12.1%ether2
+    immediate-gw=10.38.12.1%ether2 distance=110 scope=20 target-scope=10
+
+==================== S5 STUB OSPF ROUTES r3 ====================
+[r3] /ip/route/print detail where ospf
+Flags: D - DYNAMIC; A - ACTIVE; o - OSPF
+DAo dst-address=0.0.0.0/0 routing-table=main gateway=10.38.23.1%ether2
+    immediate-gw=10.38.23.1%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.12.0/30 routing-table=main gateway=10.38.23.1%ether2
+    immediate-gw=10.38.23.1%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.1/32 routing-table=main gateway=10.38.23.1%ether2
+    immediate-gw=10.38.23.1%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.2/32 routing-table=main gateway=10.38.23.1%ether2
+    immediate-gw=10.38.23.1%ether2 distance=110 scope=20 target-scope=10
+
+==================== S5 STUB LSDB r3 ====================
+[r3] /routing/ospf/lsa/print
+Flags: S - SELF-ORIGINATED; D - DYNAMIC
+0   D instance=ospf-v2 area=area1 type="router" originator=10.255.38.2
+      id=10.255.38.2 sequence=0x80000003 age=36 checksum=0x3CE1 body=
+         options= bits=B
+             type=p2p id=10.255.38.3 data=10.38.23.1 metric=1
+             type=stub id=10.38.23.0 data=255.255.255.252 metric=1
+ 
+1  SD instance=ospf-v2 area=area1 type="router" originator=10.255.38.3
+      id=10.255.38.3 sequence=0x80000003 age=32 checksum=0xEADE body=
+         options=
+             type=p2p id=10.255.38.2 data=10.38.23.2 metric=1
+             type=stub id=10.38.1.0 data=255.255.255.0 metric=1
+             type=stub id=10.38.2.0 data=255.255.255.0 metric=1
+             type=stub id=10.38.3.0 data=255.255.255.0 metric=1
+             type=stub id=10.38.4.0 data=255.255.255.0 metric=1
+             type=stub id=10.38.23.0 data=255.255.255.252 metric=1
+             type=stub id=10.255.38.3 data=255.255.255.255 metric=1
+ 
+2   D instance=ospf-v2 area=area1 type="inter-area-prefix"
+      originator=10.255.38.2 id=0.0.0.0 sequence=0x80000001 age=94
+      checksum=0x7CA6 body=
+         netmask=0.0.0.0
+         metric=10
+ 
+3   D instance=ospf-v2 area=area1 type="inter-area-prefix"
+      originator=10.255.38.2 id=10.38.12.0 sequence=0x80000001 age=94
+      checksum=0x3FB3 body=
+         netmask=255.255.255.252
+         metric=1
+ 
+4   D instance=ospf-v2 area=area1 type="inter-area-prefix"
+      originator=10.255.38.2 id=10.255.38.1 sequence=0x80000001 age=94
+      checksum=0xFBFD body=
+         netmask=255.255.255.255
+         metric=2
+ 
+5   D instance=ospf-v2 area=area1 type="inter-area-prefix"
+      originator=10.255.38.2 id=10.255.38.2 sequence=0x80000001 age=94
+      checksum=0xE712 body=
+         netmask=255.255.255.255
+         metric=1
+
+==================== S5 STUB via default? PING r3 -> 172.16.38.1 ====================
+[r3] /ping 172.16.38.1 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 172.16.38.1                                                  timeout     
+    1 172.16.38.1                                                  timeout     
+    2 172.16.38.1                                                  timeout     
+    sent=3 received=0 packet-loss=100%
+
+==================== S5 STUB inter-area PING r3 -> 10.255.38.1 ====================
+[r3] /ping 10.255.38.1 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 10.255.38.1                                56  63 3ms770us  
+    1 10.255.38.1                                56  63 2ms214us  
+    2 10.255.38.1                                56  63 1ms970us  
+    sent=3 received=3 packet-loss=0% min-rtt=1ms970us avg-rtt=2ms651us 
+   max-rtt=3ms770us
+
+==================== EXPORT s5_stub ====================
+saved ground_truth/*_s5_stub.rsc
+
+==================== S5 STUB unset default-cost r2: /routing/ospf/area/set [find name=area1] !default-cost ====================
+[r2] /routing/ospf/area/set [find name=area1] !default-cost
+
+
+==================== S5 STUB NO DEFAULT-COST OSPF ROUTES r3 ====================
+[r3] /ip/route/print detail where ospf
+Flags: D - DYNAMIC; A - ACTIVE; o - OSPF
+DAo dst-address=10.38.12.0/30 routing-table=main gateway=10.38.23.1%ether2
+    immediate-gw=10.38.23.1%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.1/32 routing-table=main gateway=10.38.23.1%ether2
+    immediate-gw=10.38.23.1%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.2/32 routing-table=main gateway=10.38.23.1%ether2
+    immediate-gw=10.38.23.1%ether2 distance=110 scope=20 target-scope=10
+
+==================== S5 STUB NO DEFAULT-COST PING r3 -> 172.16.38.1 ====================
+[r3] /ping 172.16.38.1 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0                                                              no route ...
+    1                                                              no route ...
+    2                                                              no route ...
+    sent=3 received=0 packet-loss=100%
+
+==================== S5 STUB restore default-cost=10 r2: /routing/ospf/area/set [find name=area1] default-cost=10 ====================
+[r2] /routing/ospf/area/set [find name=area1] default-cost=10
+
+
+==================== S5 STUB DEFAULT-COST RESTORED OSPF ROUTES r3 ====================
+[r3] /ip/route/print detail where ospf
+Flags: D - DYNAMIC; A - ACTIVE; o - OSPF
+DAo dst-address=0.0.0.0/0 routing-table=main gateway=10.38.23.1%ether2
+    immediate-gw=10.38.23.1%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.12.0/30 routing-table=main gateway=10.38.23.1%ether2
+    immediate-gw=10.38.23.1%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.1/32 routing-table=main gateway=10.38.23.1%ether2
+    immediate-gw=10.38.23.1%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.2/32 routing-table=main gateway=10.38.23.1%ether2
+    immediate-gw=10.38.23.1%ether2 distance=110 scope=20 target-scope=10
+
+==================== S6 TOTALLY STUBBY r2: /routing/ospf/area/set [find name=area1] no-summaries ====================
+[r2] /routing/ospf/area/set [find name=area1] no-summaries
+
+
+==================== S6 TOTALLY STUBBY AREAS r2 ====================
+[r2] /routing/ospf/area/print detail
+0  name="backbone" instance=ospf-v2 area-id=0.0.0.0 type=default
+ 
+1  name="area1" instance=ospf-v2 area-id=0.0.0.1 type=stub no-summaries
+   default-cost=10
+
+==================== S6 TOTALLY STUBBY INSTANCE r2 ====================
+[r2] /routing/ospf/instance/print detail
+0  name="ospf-v2" version=2 vrf=main router-id=10.255.38.2
+
+==================== S6 TOTALLY STUBBY AREAS r3 ====================
+[r3] /routing/ospf/area/print detail
+0  name="area1" instance=ospf-v2 area-id=0.0.0.1 type=stub
+
+==================== S6 TOTALLY STUBBY INSTANCE r3 ====================
+[r3] /routing/ospf/instance/print detail
+0  name="ospf-v2" version=2 vrf=main router-id=10.255.38.3
+
+==================== S6 TOTALLY STUBBY OSPF ROUTES r3 ====================
+[r3] /ip/route/print detail where ospf
+Flags: D - DYNAMIC; A - ACTIVE; o - OSPF
+DAo dst-address=0.0.0.0/0 routing-table=main gateway=10.38.23.1%ether2
+    immediate-gw=10.38.23.1%ether2 distance=110 scope=20 target-scope=10
+
+==================== S6 TOTALLY STUBBY OSPF ROUTES r2 ====================
+[r2] /ip/route/print detail where ospf
+Flags: D - DYNAMIC; A - ACTIVE; o - OSPF
+DAo dst-address=10.38.1.0/24 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.2.0/24 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.3.0/24 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.4.0/24 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.1/32 routing-table=main gateway=10.38.12.1%ether2
+    immediate-gw=10.38.12.1%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.3/32 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=172.16.38.0/24 routing-table=main gateway=10.38.12.1%ether2
+    immediate-gw=10.38.12.1%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=172.16.39.0/24 routing-table=main gateway=10.38.12.1%ether2
+    immediate-gw=10.38.12.1%ether2 distance=110 scope=20 target-scope=10
+
+==================== S6 TOTALLY STUBBY LSDB r3 ====================
+[r3] /routing/ospf/lsa/print
+Flags: S - SELF-ORIGINATED; D - DYNAMIC
+0   D instance=ospf-v2 area=area1 type="router" originator=10.255.38.2
+      id=10.255.38.2 sequence=0x80000003 age=99 checksum=0x3CE1 body=
+         options= bits=B
+             type=p2p id=10.255.38.3 data=10.38.23.1 metric=1
+             type=stub id=10.38.23.0 data=255.255.255.252 metric=1
+ 
+1  SD instance=ospf-v2 area=area1 type="router" originator=10.255.38.3
+      id=10.255.38.3 sequence=0x80000003 age=95 checksum=0xEADE body=
+         options=
+             type=p2p id=10.255.38.2 data=10.38.23.2 metric=1
+             type=stub id=10.38.1.0 data=255.255.255.0 metric=1
+             type=stub id=10.38.2.0 data=255.255.255.0 metric=1
+             type=stub id=10.38.3.0 data=255.255.255.0 metric=1
+             type=stub id=10.38.4.0 data=255.255.255.0 metric=1
+             type=stub id=10.38.23.0 data=255.255.255.252 metric=1
+             type=stub id=10.255.38.3 data=255.255.255.255 metric=1
+ 
+2   D instance=ospf-v2 area=area1 type="inter-area-prefix"
+      originator=10.255.38.2 id=0.0.0.0 sequence=0x80000001 age=35
+      checksum=0x7CA6 body=
+         netmask=0.0.0.0
+         metric=10
+
+==================== S6 TOTALLY STUBBY PING r3 -> 10.255.38.1 ====================
+[r3] /ping 10.255.38.1 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 10.255.38.1                                56  63 2ms355us  
+    1 10.255.38.1                                56  63 2ms387us  
+    2 10.255.38.1                                56  63 2ms194us  
+    sent=3 received=3 packet-loss=0% min-rtt=2ms194us avg-rtt=2ms312us 
+   max-rtt=2ms387us
+
+==================== S6 TOTALLY STUBBY reverse PING r1 -> 10.38.1.1 ====================
+[r1] /ping 10.38.1.1 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 10.38.1.1                                  56  63 1ms809us  
+    1 10.38.1.1                                  56  63 2ms254us  
+    2 10.38.1.1                                  56  63 2ms129us  
+    sent=3 received=3 packet-loss=0% min-rtt=1ms809us avg-rtt=2ms64us 
+   max-rtt=2ms254us
+
+==================== EXPORT s6_totally_stubby ====================
+saved ground_truth/*_s6_totally_stubby.rsc
+
+==================== S6 back to stub r2: /routing/ospf/area/set [find name=area1] !no-summaries ====================
+[r2] /routing/ospf/area/set [find name=area1] !no-summaries
+
+
+==================== S7 NSSA r2: /routing/ospf/area/set [find name=area1] type=nssa ====================
+[r2] /routing/ospf/area/set [find name=area1] type=nssa
+
+
+==================== S7 NSSA r3: /routing/ospf/area/set [find name=area1] type=nssa ====================
+[r3] /routing/ospf/area/set [find name=area1] type=nssa
+
+
+==================== S7 NSSA NEIGHBORS r2 ====================
+[r2] /routing/ospf/neighbor/print detail
+Flags: D - DYNAMIC
+0 D instance=ospf-v2 area=backbone interface=ether2 address=10.38.12.1
+    router-id=10.255.38.1 state="Full" state-changes=5 adjacency=6m15s
+    timeout=35s
+ 
+1 D instance=ospf-v2 area=area1 interface=ether3 address=10.38.23.2
+    router-id=10.255.38.3 state="Full" state-changes=6 adjacency=40s
+    timeout=31s
+
+==================== S7 NSSA NEIGHBORS r3 ====================
+[r3] /routing/ospf/neighbor/print detail
+Flags: D - DYNAMIC
+0 D instance=ospf-v2 area=area1 interface=ether2 address=10.38.23.1
+    router-id=10.255.38.2 state="Full" state-changes=5 adjacency=40s
+    timeout=40s
+
+==================== S7 NSSA ASBR r3 r3: /ip/route/add dst-address=192.168.38.0/24 blackhole comment=Branch-External-Net ====================
+[r3] /ip/route/add dst-address=192.168.38.0/24 blackhole comment=Branch-External-Net
+
+
+==================== S7 NSSA ASBR r3 r3: /routing/ospf/instance/set [find name=ospf-v2] redistribute=static ====================
+[r3] /routing/ospf/instance/set [find name=ospf-v2] redistribute=static
+
+
+==================== S7 NSSA AREAS r1 ====================
+[r1] /routing/ospf/area/print detail
+0  name="backbone" instance=ospf-v2 area-id=0.0.0.0 type=default
+
+==================== S7 NSSA INSTANCE r1 ====================
+[r1] /routing/ospf/instance/print detail
+0  name="ospf-v2" version=2 vrf=main router-id=10.255.38.1 redistribute=static
+
+==================== S7 NSSA AREAS r2 ====================
+[r2] /routing/ospf/area/print detail
+0  name="backbone" instance=ospf-v2 area-id=0.0.0.0 type=default
+ 
+1  name="area1" instance=ospf-v2 area-id=0.0.0.1 type=nssa default-cost=10
+
+==================== S7 NSSA INSTANCE r2 ====================
+[r2] /routing/ospf/instance/print detail
+0  name="ospf-v2" version=2 vrf=main router-id=10.255.38.2
+
+==================== S7 NSSA AREAS r3 ====================
+[r3] /routing/ospf/area/print detail
+0  name="area1" instance=ospf-v2 area-id=0.0.0.1 type=nssa
+
+==================== S7 NSSA INSTANCE r3 ====================
+[r3] /routing/ospf/instance/print detail
+0  name="ospf-v2" version=2 vrf=main router-id=10.255.38.3 redistribute=static
+
+==================== S7 NSSA OSPF ROUTES r1 ====================
+[r1] /ip/route/print detail where ospf
+Flags: D - DYNAMIC; A - ACTIVE; o - OSPF
+DAo dst-address=10.38.1.0/24 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.2.0/24 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.3.0/24 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.4.0/24 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.23.0/30 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.2/32 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.3/32 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+
+==================== S7 NSSA OSPF ROUTES r2 ====================
+[r2] /ip/route/print detail where ospf
+Flags: D - DYNAMIC; A - ACTIVE; o - OSPF
+DAo dst-address=10.38.1.0/24 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.2.0/24 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.3.0/24 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.4.0/24 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.1/32 routing-table=main gateway=10.38.12.1%ether2
+    immediate-gw=10.38.12.1%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.3/32 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=172.16.38.0/24 routing-table=main gateway=10.38.12.1%ether2
+    immediate-gw=10.38.12.1%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=172.16.39.0/24 routing-table=main gateway=10.38.12.1%ether2
+    immediate-gw=10.38.12.1%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=192.168.38.0/24 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+
+==================== S7 NSSA OSPF ROUTES r3 ====================
+[r3] /ip/route/print detail where ospf
+Flags: D - DYNAMIC; A - ACTIVE; o - OSPF
+DAo dst-address=0.0.0.0/0 routing-table=main gateway=10.38.23.1%ether2
+    immediate-gw=10.38.23.1%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.12.0/30 routing-table=main gateway=10.38.23.1%ether2
+    immediate-gw=10.38.23.1%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.1/32 routing-table=main gateway=10.38.23.1%ether2
+    immediate-gw=10.38.23.1%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.2/32 routing-table=main gateway=10.38.23.1%ether2
+    immediate-gw=10.38.23.1%ether2 distance=110 scope=20 target-scope=10
+
+==================== S7 NSSA LSDB r3 ====================
+[r3] /routing/ospf/lsa/print
+Flags: S - SELF-ORIGINATED; D - DYNAMIC
+0  SD instance=ospf-v2 type="external" originator=10.255.38.3 id=192.168.38.0
+      sequence=0x80000001 age=20 checksum=0x9CF2 body=
+         options=E
+         netmask=255.255.255.0
+         forwarding-address=0.0.0.0
+         metric=1 type-1
+         route-tag=0
+ 
+1   D instance=ospf-v2 area=area1 type="router" originator=10.255.38.2
+      id=10.255.38.2 sequence=0x80000003 age=65 checksum=0xC94A body=
+         options=NP bits=B|E
+             type=p2p id=10.255.38.3 data=10.38.23.1 metric=1
+             type=stub id=10.38.23.0 data=255.255.255.252 metric=1
+ 
+2  SD instance=ospf-v2 area=area1 type="router" originator=10.255.38.3
+      id=10.255.38.3 sequence=0x80000004 age=20 checksum=0x7648 body=
+         options=NP bits=E
+             type=p2p id=10.255.38.2 data=10.38.23.2 metric=1
+             type=stub id=10.38.1.0 data=255.255.255.0 metric=1
+             type=stub id=10.38.2.0 data=255.255.255.0 metric=1
+             type=stub id=10.38.3.0 data=255.255.255.0 metric=1
+             type=stub id=10.38.4.0 data=255.255.255.0 metric=1
+             type=stub id=10.38.23.0 data=255.255.255.252 metric=1
+             type=stub id=10.255.38.3 data=255.255.255.255 metric=1
+ 
+3   D instance=ospf-v2 area=area1 type="inter-area-prefix"
+      originator=10.255.38.2 id=0.0.0.0 sequence=0x80000001 age=69
+      checksum=0x417 body=
+         netmask=0.0.0.0
+         metric=10
+ 
+4   D instance=ospf-v2 area=area1 type="inter-area-prefix"
+      originator=10.255.38.2 id=10.38.12.0 sequence=0x80000001 age=69
+      checksum=0xC624 body=
+         netmask=255.255.255.252
+         metric=1
+ 
+5   D instance=ospf-v2 area=area1 type="inter-area-prefix"
+      originator=10.255.38.2 id=10.255.38.1 sequence=0x80000001 age=69
+      checksum=0x836E body=
+         netmask=255.255.255.255
+         metric=2
+ 
+6   D instance=ospf-v2 area=area1 type="inter-area-prefix"
+      originator=10.255.38.2 id=10.255.38.2 sequence=0x80000001 age=69
+      checksum=0x6F82 body=
+         netmask=255.255.255.255
+         metric=1
+ 
+7  SD instance=ospf-v2 area=area1 type="nssa" originator=10.255.38.3
+      id=192.168.38.0 sequence=0x80000001 age=20 checksum=0x1941 body=
+         netmask=255.255.255.0
+         forwarding-address=10.38.4.1
+         metric=1 type-1
+         route-tag=0
+
+==================== S7 NSSA LSDB r2 ====================
+[r2] /routing/ospf/lsa/print
+Flags: S - SELF-ORIGINATED; D - DYNAMIC
+ 0   D instance=ospf-v2 type="external" originator=10.255.38.1 id=172.16.38.0
+       sequence=0x80000001 age=292 checksum=0xD469 body=
+          options=E
+          netmask=255.255.255.0
+          forwarding-address=0.0.0.0
+          metric=1 type-1
+          route-tag=0
+ 
+ 1   D instance=ospf-v2 type="external" originator=10.255.38.1 id=172.16.39.0
+       sequence=0x80000001 age=292 checksum=0xC973 body=
+          options=E
+          netmask=255.255.255.0
+          forwarding-address=0.0.0.0
+          metric=1 type-1
+          route-tag=0
+ 
+ 2   D instance=ospf-v2 area=backbone type="router" originator=10.255.38.1
+       id=10.255.38.1 sequence=0x80000004 age=292 checksum=0xAF41 body=
+          options=E bits=E
+              type=p2p id=10.255.38.2 data=10.38.12.1 metric=1
+              type=stub id=10.38.12.0 data=255.255.255.252 metric=1
+              type=stub id=10.255.38.1 data=255.255.255.255 metric=1
+ 
+ 3  SD instance=ospf-v2 area=backbone type="router" originator=10.255.38.2
+       id=10.255.38.2 sequence=0x80000003 age=393 checksum=0xC42B body=
+          options=E bits=B
+              type=p2p id=10.255.38.1 data=10.38.12.2 metric=1
+              type=stub id=10.38.12.0 data=255.255.255.252 metric=1
+              type=stub id=10.255.38.2 data=255.255.255.255 metric=1
+ 
+ 4  SD instance=ospf-v2 area=backbone type="inter-area-prefix"
+       originator=10.255.38.2 id=10.38.1.0 sequence=0x80000001 age=56
+       checksum=0xB641 body=
+          netmask=255.255.255.0
+          metric=2
+ 
+ 5  SD instance=ospf-v2 area=backbone type="inter-area-prefix"
+       originator=10.255.38.2 id=10.38.2.0 sequence=0x80000001 age=56
+       checksum=0xAB4B body=
+          netmask=255.255.255.0
+          metric=2
+ 
+ 6  SD instance=ospf-v2 area=backbone type="inter-area-prefix"
+       originator=10.255.38.2 id=10.38.3.0 sequence=0x80000001 age=56
+       checksum=0xA055 body=
+          netmask=255.255.255.0
+          metric=2
+ 
+ 7  SD instance=ospf-v2 area=backbone type="inter-area-prefix"
+       originator=10.255.38.2 id=10.38.4.0 sequence=0x80000001 age=56
+       checksum=0x955F body=
+          netmask=255.255.255.0
+          metric=2
+ 
+ 8  SD instance=ospf-v2 area=backbone type="inter-area-prefix"
+       originator=10.255.38.2 id=10.38.23.0 sequence=0x80000001 age=64
+       checksum=0xA73E body=
+          netmask=255.255.255.252
+          metric=1
+ 
+ 9  SD instance=ospf-v2 area=backbone type="inter-area-prefix"
+       originator=10.255.38.2 id=10.255.38.3 sequence=0x80000001 age=56
+       checksum=0xC92C body=
+          netmask=255.255.255.255
+          metric=2
+ 
+10  SD instance=ospf-v2 area=backbone type="inter-area-router"
+       originator=10.255.38.2 id=10.255.38.3 sequence=0x80000001 age=56
+       checksum=0xB144 body=metric=1
+ 
+11  SD instance=ospf-v2 area=area1 type="router" originator=10.255.38.2
+       id=10.255.38.2 sequence=0x80000003 age=58 checksum=0xC94A body=
+          options=NP bits=B|E
+              type=p2p id=10.255.38.3 data=10.38.23.1 metric=1
+              type=stub id=10.38.23.0 data=255.255.255.252 metric=1
+ 
+12   D instance=ospf-v2 area=area1 type="router" originator=10.255.38.3
+       id=10.255.38.3 sequence=0x80000004 age=26 checksum=0x7648 body=
+          options=NP bits=E
+              type=p2p id=10.255.38.2 data=10.38.23.2 metric=1
+              type=stub id=10.38.1.0 data=255.255.255.0 metric=1
+              type=stub id=10.38.2.0 data=255.255.255.0 metric=1
+              type=stub id=10.38.3.0 data=255.255.255.0 metric=1
+              type=stub id=10.38.4.0 data=255.255.255.0 metric=1
+              type=stub id=10.38.23.0 data=255.255.255.252 metric=1
+              type=stub id=10.255.38.3 data=255.255.255.255 metric=1
+ 
+13  SD instance=ospf-v2 area=area1 type="inter-area-prefix"
+       originator=10.255.38.2 id=0.0.0.0 sequence=0x80000001 age=69
+       checksum=0x417 body=
+          netmask=0.0.0.0
+          metric=10
+ 
+14  SD instance=ospf-v2 area=area1 type="inter-area-prefix"
+       originator=10.255.38.2 id=10.38.12.0 sequence=0x80000001 age=69
+       checksum=0xC624 body=
+          netmask=255.255.255.252
+          metric=1
+ 
+15  SD instance=ospf-v2 area=area1 type="inter-area-prefix"
+       originator=10.255.38.2 id=10.255.38.1 sequence=0x80000001 age=69
+       checksum=0x836E body=
+          netmask=255.255.255.255
+          metric=2
+ 
+16  SD instance=ospf-v2 area=area1 type="inter-area-prefix"
+       originator=10.255.38.2 id=10.255.38.2 sequence=0x80000001 age=69
+       checksum=0x6F82 body=
+          netmask=255.255.255.255
+          metric=1
+ 
+17   D instance=ospf-v2 area=area1 type="nssa" originator=10.255.38.3
+       id=192.168.38.0 sequence=0x80000001 age=26 checksum=0x1941 body=
+          netmask=255.255.255.0
+          forwarding-address=10.38.4.1
+          metric=1 type-1
+          route-tag=0
+
+==================== S7 NSSA LSDB r1 where type=external ====================
+[r1] /routing/ospf/lsa/print where type=external
+Flags: S - SELF-ORIGINATED; D - DYNAMIC
+8  SD instance=ospf-v2 type="external" originator=10.255.38.1 id=172.16.38.0
+      sequence=0x80000001 age=286 checksum=0xD469 body=
+         options=E
+         netmask=255.255.255.0
+         forwarding-address=0.0.0.0
+         metric=1 type-1
+         route-tag=0
+ 
+9  SD instance=ospf-v2 type="external" originator=10.255.38.1 id=172.16.39.0
+      sequence=0x80000001 age=286 checksum=0xC973 body=
+         options=E
+         netmask=255.255.255.0
+         forwarding-address=0.0.0.0
+         metric=1 type-1
+         route-tag=0
+
+==================== S7 NSSA translated external PING r1 -> 192.168.38.1 ====================
+[r1] /ping 192.168.38.1 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0                                                              no route ...
+    1                                                              no route ...
+    2                                                              no route ...
+    sent=3 received=0 packet-loss=100%
+
+==================== S7b NSSA translator=no on ABR ====================
+[r2] /routing/ospf/area/set [find name=area1] nssa-translator=no
+
+
+==================== S7b TRANSLATOR=NO LSDB r1 where type=external ====================
+[r1] /routing/ospf/lsa/print where type=external
+Flags: S - SELF-ORIGINATED; D - DYNAMIC
+8  SD instance=ospf-v2 type="external" originator=10.255.38.1 id=172.16.38.0
+      sequence=0x80000001 age=313 checksum=0xD469 body=
+         options=E
+         netmask=255.255.255.0
+         forwarding-address=0.0.0.0
+         metric=1 type-1
+         route-tag=0
+ 
+9  SD instance=ospf-v2 type="external" originator=10.255.38.1 id=172.16.39.0
+      sequence=0x80000001 age=313 checksum=0xC973 body=
+         options=E
+         netmask=255.255.255.0
+         forwarding-address=0.0.0.0
+         metric=1 type-1
+         route-tag=0
+
+==================== S7b TRANSLATOR=NO OSPF ROUTES r1 ====================
+[r1] /ip/route/print detail where ospf
+Flags: D - DYNAMIC; A - ACTIVE; o - OSPF
+DAo dst-address=10.38.1.0/24 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.2.0/24 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.3.0/24 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.4.0/24 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.23.0/30 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.2/32 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.3/32 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+
+==================== S7c NSSA translator=yes on ABR ====================
+[r2] /routing/ospf/area/set [find name=area1] nssa-translator=yes
+
+
+==================== S7c TRANSLATOR=YES LSDB r1 where type=external ====================
+[r1] /routing/ospf/lsa/print where type=external
+Flags: S - SELF-ORIGINATED; D - DYNAMIC
+8  SD instance=ospf-v2 type="external" originator=10.255.38.1 id=172.16.38.0
+      sequence=0x80000001 age=338 checksum=0xD469 body=
+         options=E
+         netmask=255.255.255.0
+         forwarding-address=0.0.0.0
+         metric=1 type-1
+         route-tag=0
+ 
+9  SD instance=ospf-v2 type="external" originator=10.255.38.1 id=172.16.39.0
+      sequence=0x80000001 age=338 checksum=0xC973 body=
+         options=E
+         netmask=255.255.255.0
+         forwarding-address=0.0.0.0
+         metric=1 type-1
+         route-tag=0
+
+==================== S7c TRANSLATOR=YES OSPF ROUTES r1 ====================
+[r1] /ip/route/print detail where ospf
+Flags: D - DYNAMIC; A - ACTIVE; o - OSPF
+DAo dst-address=10.38.1.0/24 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.2.0/24 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.3.0/24 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.4.0/24 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.23.0/30 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.2/32 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.3/32 routing-table=main gateway=10.38.12.2%ether2
+    immediate-gw=10.38.12.2%ether2 distance=110 scope=20 target-scope=10
+
+==================== S7c r2 type-7 detail ====================
+[r2] /routing/ospf/lsa/print detail where type=nssa
+Flags: D - DYNAMIC
+17 D instance=ospf-v2 area=area1 type="nssa" originator=10.255.38.3
+     id=192.168.38.0 sequence=0x80000001 age=79 checksum=0x1941 body=
+        netmask=255.255.255.0
+        forwarding-address=10.38.4.1
+        metric=1 type-1
+        route-tag=0
+
+==================== EXPORT s7c_nssa_translator ====================
+saved ground_truth/*_s7c_nssa_translator.rsc
+
+==================== S7 NSSA r3 to backbone external PING r3 -> 172.16.38.1 ====================
+[r3] /ping 172.16.38.1 count=3
+SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 172.16.38.1                                                  timeout     
+    1 172.16.38.1                                                  timeout     
+    2 172.16.38.1                                                  timeout     
+    sent=3 received=0 packet-loss=100%
+
+==================== EXPORT s7_nssa ====================
+saved ground_truth/*_s7_nssa.rsc
+
+==================== S8 EXT TYPE2 r1: /routing/filter/rule/add chain=ospf-out rule="set ospf-ext-type type2; set ospf-ext-metric 50; accept" ====================
+[r1] /routing/filter/rule/add chain=ospf-out rule="set ospf-ext-type type2; set ospf-ext-metric 50; accept"
+
+
+==================== S8 EXT TYPE2 r1: /routing/ospf/instance/set [find name=ospf-v2] out-filter-chain=ospf-out ====================
+[r1] /routing/ospf/instance/set [find name=ospf-v2] out-filter-chain=ospf-out
+
+
+==================== S8 EXT TYPE2 OSPF ROUTES r2 ====================
+[r2] /ip/route/print detail where ospf
+Flags: D - DYNAMIC; A - ACTIVE; o - OSPF
+DAo dst-address=10.38.1.0/24 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.2.0/24 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.3.0/24 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.38.4.0/24 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.1/32 routing-table=main gateway=10.38.12.1%ether2
+    immediate-gw=10.38.12.1%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=10.255.38.3/32 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=172.16.38.0/24 routing-table=main gateway=10.38.12.1%ether2
+    immediate-gw=10.38.12.1%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=172.16.39.0/24 routing-table=main gateway=10.38.12.1%ether2
+    immediate-gw=10.38.12.1%ether2 distance=110 scope=20 target-scope=10
+ 
+DAo dst-address=192.168.38.0/24 routing-table=main gateway=10.38.23.2%ether3
+    immediate-gw=10.38.23.2%ether3 distance=110 scope=20 target-scope=10
+
+==================== S8 EXT TYPE2 LSDB r2 where type=external ====================
+[r2] /routing/ospf/lsa/print where type=external
+Flags: D - DYNAMIC
+0 D instance=ospf-v2 type="external" originator=10.255.38.1 id=172.16.38.0
+    sequence=0x80000001 age=20 checksum=0x4448 body=
+       options=E
+       netmask=255.255.255.0
+       forwarding-address=0.0.0.0
+       metric=50 type-2
+       route-tag=0
+ 
+1 D instance=ospf-v2 type="external" originator=10.255.38.1 id=172.16.39.0
+    sequence=0x80000001 age=20 checksum=0x3952 body=
+       options=E
+       netmask=255.255.255.0
+       forwarding-address=0.0.0.0
+       metric=50 type-2
+       route-tag=0
+
+==================== EXPORT s8_ext_type2 ====================
+saved ground_truth/*_s8_ext_type2.rsc
+
+==================== GROUND TRUTH DONE ====================
+all stages executed

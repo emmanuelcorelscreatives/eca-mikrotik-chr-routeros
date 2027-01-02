@@ -1173,6 +1173,202 @@ python3 lablib37.py --status
 python3 run_gt37.py
 ```
 
+## Lesson 38 — Multi-Area OSPF: ABRs, ASBRs, Stub/NSSA Areas & Summarization (Stage 8)
+
+Three MikroTik CHR 7.25.3 routers form a chain. r1 ether2 (10.38.12.1/30) connects to r2 ether2 (10.38.12.2/30) in backbone area 0.0.0.0. r2 ether3 (10.38.23.1/30) connects to r3 ether2 (10.38.23.2/30) in area 0.0.0.1. Router IDs and loopbacks are 10.255.38.1, 10.255.38.2 and 10.255.38.3. r3 has four LANs, lan0 to lan3, addressed 10.38.1.1/24 through 10.38.4.1/24.
+
+r2 connects both areas, so it is the area border router (ABR). A router that redistributes routes from outside OSPF is an autonomous system boundary router (ASBR). Areas limit the spread of router and network LSAs; the ABR advertises inter-area prefixes between them.
+
+Files: [Lesson 38 lab folder](stage-08-ospf/lesson-38-multi-area-ospf-abr-asbr-stub-nssa/). The exported router files show the final NSSA state.
+
+### 1. Connect the Backbone to Area 1
+
+```routeros
+# r1
+/system/resource/print
+# r2
+/ip/address/print
+# r3
+/ip/address/print
+# r1
+/routing/ospf/instance/add name=ospf-v2 version=2 router-id=10.255.38.1
+/routing/ospf/area/add name=backbone area-id=0.0.0.0 instance=ospf-v2
+/routing/ospf/interface-template/add area=backbone interfaces=ether2 type=ptp
+/routing/ospf/interface-template/add area=backbone interfaces=lo passive
+# r2
+/routing/ospf/instance/add name=ospf-v2 version=2 router-id=10.255.38.2
+/routing/ospf/area/add name=backbone area-id=0.0.0.0 instance=ospf-v2
+/routing/ospf/area/add name=area1 area-id=0.0.0.1 instance=ospf-v2 type=default
+/routing/ospf/interface-template/add area=backbone interfaces=ether2 type=ptp
+/routing/ospf/interface-template/add area=area1 interfaces=ether3 type=ptp
+/routing/ospf/interface-template/add area=backbone interfaces=lo passive
+# r3
+/routing/ospf/instance/add name=ospf-v2 version=2 router-id=10.255.38.3
+/routing/ospf/area/add name=area1 area-id=0.0.0.1 instance=ospf-v2 type=default
+/routing/ospf/interface-template/add area=area1 interfaces=ether2 type=ptp
+/routing/ospf/interface-template/add area=area1 interfaces=lo passive
+/routing/ospf/interface-template/add area=area1 interfaces=lan0 passive
+/routing/ospf/interface-template/add area=area1 interfaces=lan1 passive
+/routing/ospf/interface-template/add area=area1 interfaces=lan2 passive
+/routing/ospf/interface-template/add area=area1 interfaces=lan3 passive
+# r2
+/routing/ospf/neighbor/print detail
+# r2
+/routing/ospf/lsa/print
+# r2
+/routing/ospf/lsa/print detail where type=inter-area-prefix
+# r1
+/ip/route/print detail where ospf
+# r3
+/ip/route/print detail where ospf
+# r3
+/ping 10.255.38.1 count=3 src-address=10.38.1.1
+# r1
+/ping 10.38.4.1 count=3
+```
+
+- Create the OSPF instance first, then its areas, then one interface template per interface. Use point-to-point templates at both ends of each link.
+- Passive templates advertise the loopbacks and LANs without forming OSPF neighbors on those interfaces.
+- In the backbone, r2's router LSA carries bits=B, identifying r2 as an ABR. Inter-area-prefix (type 3) LSAs carry summaries in both directions.
+- Verify reachability with the sourced ping from r3's LAN address 10.38.1.1 to r1's loopback, and with r1's ping to 10.38.4.1.
+
+### 2. Summarize Area 1 and Redistribute External Routes
+
+```routeros
+# r2
+/routing/ospf/area/range/add area=area1 prefix=10.38.0.0/22 advertise=yes
+# r1
+/ip/route/print detail where ospf
+# r1
+/routing/ospf/lsa/print detail where type=inter-area-prefix
+# r1
+/ping 10.38.2.1 count=3
+# r2
+/routing/ospf/area/range/set [find prefix=10.38.0.0/22] advertise=no
+# r1
+/ip/route/print detail where ospf
+# r2
+/routing/ospf/area/range/remove [find]
+# r1
+/ip/route/print detail where ospf
+# r1
+/ip/route/add dst-address=172.16.38.0/24 blackhole comment=External-Net-A
+/ip/route/add dst-address=172.16.39.0/24 blackhole comment=External-Net-B
+/routing/ospf/instance/set [find name=ospf-v2] redistribute=static
+# r3
+/ip/route/print detail where ospf
+# r3
+/routing/ospf/lsa/print detail where type=external
+# r3
+/routing/ospf/lsa/print detail where type=inter-area-router
+# r1
+/routing/filter/rule/add chain=ospf-out rule="set ospf-ext-type type2; set ospf-ext-metric 50; accept"
+/routing/ospf/instance/set [find name=ospf-v2] out-filter-chain=ospf-out
+# r2
+/routing/ospf/lsa/print detail where type=external
+```
+
+- The range 10.38.0.0/22 covers 10.38.0.0 through 10.38.3.255. r1 learns one summary for 10.38.1.0/24, 10.38.2.0/24 and 10.38.3.0/24, while 10.38.4.0/24 remains a separate route.
+- In an earlier attempt, adding the range's own network 10.38.0.0/24 to area 1 caused the backbone to receive 10.38.0.0/24 instead of the expected summary. Keep that network out of the area or choose a range that does not collide.
+- advertise=no suppresses the summary and its component networks. Removing the range restores the individual routes.
+- Blackhole static routes represent external networks. redistribute=static makes r1 an ASBR, and r1 originates type 5 external LSAs. r2 originates an inter-area-router (type 4) LSA into area 1 so r3 can locate the ASBR.
+- The output filter rewrites external routes as type 2 with metric 50. Attach it to the OSPF instance with out-filter-chain.
+
+### 3. Area-Type Mismatch, Stub and Totally Stubby Areas
+
+```routeros
+# r2
+/routing/ospf/area/set [find name=area1] type=stub default-cost=10
+# r2
+/routing/ospf/neighbor/print detail
+# r3
+/routing/ospf/neighbor/print detail
+# r3
+/ip/route/print detail where ospf
+# r2
+/log/print where message~"mismatch"
+# r3
+/routing/ospf/area/set [find name=area1] type=stub
+# r2
+/routing/ospf/neighbor/print detail
+# r3
+/ip/route/print detail where ospf
+# r3
+/routing/ospf/lsa/print detail
+# r2
+/routing/ospf/area/set [find name=area1] !default-cost
+# r3
+/ip/route/print detail where ospf
+# r3
+/ping 172.16.38.1 count=2
+# r2
+/routing/ospf/area/set [find name=area1] default-cost=10
+# r3
+/ip/route/print detail where ospf
+# r2
+/routing/ospf/area/set [find name=area1] no-summaries
+# r3
+/ip/route/print detail where ospf
+# r3
+/routing/ospf/lsa/print
+# r3
+/ping 10.255.38.1 count=2
+```
+
+- Every router in an area must use the same area type. Changing only r2 to stub drops the neighbor, and r2 logs an external capability mismatch. Setting the same type on r3 restores the adjacency.
+- A stub area blocks external type 5 LSAs but still receives inter-area summaries. default-cost=10 on the ABR injects a default route.
+- Unsetting default-cost removes that default route, and r3's ping to an external network reports no route. Restore default-cost afterward.
+- no-summaries on the ABR makes the area totally stubby: r3 also loses the inter-area routes and relies on the default route.
+
+### 4. Fresh NSSA and Type 7 Translation
+
+```routeros
+# r2 and r3, on fresh routers, after creating the OSPF instance:
+/routing/ospf/area/add name=area1 area-id=0.0.0.1 instance=ospf-v2 type=nssa
+```
+
+```routeros
+# r2
+/routing/ospf/area/print detail
+# r2
+/routing/ospf/neighbor/print detail
+# r3
+/ip/route/add dst-address=192.168.38.0/24 blackhole comment=Branch-External-Net
+/routing/ospf/instance/set [find name=ospf-v2] redistribute=static
+# r3
+/routing/ospf/lsa/print detail where type=nssa
+# r1
+/routing/ospf/lsa/print detail where type=external
+# r1
+/ip/route/print detail where ospf
+# r3
+/routing/ospf/lsa/print where type=external
+# r3
+/ip/route/print detail where ospf
+# r2
+/routing/ospf/area/set [find name=area1] nssa-translator=no
+# r1
+/routing/ospf/lsa/print where type=external
+# r2
+/routing/ospf/area/set [find name=area1] nssa-translator=yes
+# r1
+/routing/ospf/lsa/print where type=external
+# r2
+/export file=r2_lesson38
+# r1
+/export file=r1_lesson38
+# r3
+/export file=r3_lesson38
+# r2
+/file/print
+```
+
+- Start a fresh lab with area 1 created as an NSSA on both r2 and r3. Configure the instances, backbone and interface templates as in the first section, using type=nssa when creating area 1.
+- In RouterOS 7.25.3, when area 1 was changed from stub and totally stubby to NSSA, r3 still originated its type 7 LSA, but r2 did not translate it, even with nssa-translator=yes. Creating area 1 as an NSSA from the beginning translated the route.
+- r3's type 7 LSA carries options=NP. r2 translates it into a type 5 LSA; r1 sees forwarding address 10.38.4.1 and metric 3.
+- On r2, nssa-translator=no withdraws the translated type 5, and nssa-translator=yes restores it. In this lab, returning to candidate after disabling translation did not restore it.
+- Save each router's configuration with /export file=... and list the resulting files.
+
 ## Lesson 39 — OSPF Auth, Passive Interfaces, BFD Failover & Fixing Stuck Neighbors (Stage 8)
 
 Verified on MikroTik CHR 7.25.3.
