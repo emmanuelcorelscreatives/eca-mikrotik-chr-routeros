@@ -1172,3 +1172,175 @@ python3 lablib37.py --status
 # Fresh boot and the complete Lesson 37 test sequence:
 python3 run_gt37.py
 ```
+
+## Lesson 39 — OSPF Auth, Passive Interfaces, BFD Failover & Fixing Stuck Neighbors (Stage 8)
+
+Verified on MikroTik CHR 7.25.3.
+
+### Lab topology
+
+The three routers form a triangle of point-to-point links in backbone area 0.0.0.0:
+
+- r1 ether2 10.39.12.1/30 to r2 ether2 10.39.12.2/30.
+- r2 ether3 10.39.23.1/30 to r3 ether2 10.39.23.2/30.
+- r1 ether3 10.39.13.1/30 to r3 ether3 10.39.13.2/30 (direct link).
+- Loopbacks and router IDs are 10.255.39.1, 10.255.39.2 and 10.255.39.3. r3 advertises the user LAN, lan0, 192.168.39.0/24.
+
+Lab files: stage-08-ospf/lesson-39-ospf-auth-passive-bfd-stuck-neighbors/.
+
+### MTU and area mismatches
+
+```routeros
+# r3
+/interface/ethernet/set [find name=ether3] mtu=1400
+# r1
+/routing/ospf/neighbor/print detail
+# r3
+/routing/ospf/neighbor/print detail
+/log/print where message~"mtu"
+# r1
+/ip/route/print where dst-address=10.255.39.3/32
+/ping 10.255.39.3 count=2
+/interface/print where name=ether3
+# r3
+/interface/print where name=ether3
+/interface/ethernet/set [find name=ether3] mtu=1500
+# r1
+/routing/ospf/neighbor/print
+/ip/route/print where dst-address=10.255.39.3/32
+# r2
+/routing/ospf/area/add name=area1 area-id=0.0.0.1 instance=ospf-v2
+/routing/ospf/interface-template/set [find interfaces=ether3] area=area1
+/routing/ospf/neighbor/print detail
+# r3
+/routing/ospf/neighbor/print detail
+# r2
+/routing/ospf/interface/print detail where interface=ether3
+/routing/ospf/interface-template/set [find interfaces=ether3] area=backbone
+/routing/ospf/area/remove [find name=area1]
+/routing/ospf/neighbor/print detail
+```
+
+With r3 ether3 at MTU 1400 and r1 ether3 at 1500, r1 stopped in Exchange and r3 in ExStart. r3 logged `dropping DD from - mtu size too large`. r1 reached r3 through r2, so a successful ping alone did not reveal the fault. Restoring MTU 1500 returned the adjacency to Full.
+
+When r2 moved its ether3 into area 1, r2 immediately lost the neighbor. r3 briefly showed Init and then removed the neighbor at timeout. Returning r2 ether3 to the backbone restored Full.
+
+### Passive interfaces and authentication
+
+```routeros
+# r3
+/routing/ospf/interface-template/set [find interfaces=lo,lan0] passive
+/routing/ospf/interface/print detail
+# r1
+/ip/route/print where dst-address=192.168.39.0/24
+/ping 192.168.39.1 count=2
+/routing/ospf/interface-template/set [find interfaces=ether2] auth=sha256 auth-key=Lab39-Key auth-id=1
+/routing/ospf/interface/print detail where interface=ether2
+/routing/ospf/neighbor/print detail
+/log/print where message~"authentication failed"
+# r2
+/routing/ospf/interface-template/set [find interfaces=ether2] auth=sha256 auth-key=Lab39-Key auth-id=1
+/routing/ospf/neighbor/print detail
+/routing/ospf/interface-template/set [find interfaces=ether2] auth-key=WrongKey
+# r1
+/log/print where message~"sha mismatch"
+# r2
+/routing/ospf/interface-template/set [find interfaces=ether2] auth-key=Lab39-Key
+# r1
+/routing/ospf/interface-template/set [find interfaces=ether3] auth=sha256 auth-key=Lab39-Key auth-id=1
+# r2
+/routing/ospf/interface-template/set [find interfaces=ether3] auth=sha256 auth-key=Lab39-Key auth-id=1
+# r3
+/routing/ospf/interface-template/set [find interfaces=ether2] auth=sha256 auth-key=Lab39-Key auth-id=1
+/routing/ospf/interface-template/set [find interfaces=ether3] auth=sha256 auth-key=Lab39-Key auth-id=1
+/routing/ospf/interface/print detail
+/routing/ospf/neighbor/print
+```
+
+r3 lan0 changed from designated router to passive. r1 still learned 192.168.39.0/24 and could ping 192.168.39.1.
+
+With SHA-256 enabled only on r1, the r1–r2 adjacency disappeared after the dead interval. The logs showed `message has no authentication` and `type mismatch`. A wrong key produced `sha mismatch`. Restoring the matching key returned Full. The shared key above is only for this isolated lab.
+
+### Silent failure without BFD
+
+```routeros
+# r1
+/ip/firewall/filter/add chain=input in-interface=ether3 action=drop comment=silent-failure
+/ip/firewall/filter/add chain=forward in-interface=ether3 action=drop comment=silent-failure
+# r3
+/ip/firewall/filter/add chain=input in-interface=ether3 action=drop comment=silent-failure
+/ip/firewall/filter/add chain=forward in-interface=ether3 action=drop comment=silent-failure
+# r1
+/routing/ospf/neighbor/print
+/ip/route/print where dst-address=10.255.39.3/32
+/routing/ospf/neighbor/print
+/ip/route/print where dst-address=10.255.39.3/32
+# r3
+/ip/firewall/filter/remove [find comment=silent-failure]
+# r1
+/ip/firewall/filter/remove [find comment=silent-failure]
+```
+
+The firewall rules dropped traffic received on ether3 while the interfaces stayed up. r1 timed out about 36 seconds after the failure and lost 70 of 100 pings sent every 500 ms before switching through r2. Disabling an interface is different: the other router can learn that the link is gone without waiting for the dead interval.
+
+### Silent failure with BFD
+
+```routeros
+# r1
+/routing/bfd/configuration/add interfaces=ether3 min-tx=150ms min-rx=150ms multiplier=3
+/routing/ospf/interface-template/set [find interfaces=ether3 and area=backbone] use-bfd=yes
+# r3
+/routing/bfd/configuration/add interfaces=ether3 min-tx=150ms min-rx=150ms multiplier=3
+/routing/ospf/interface-template/set [find interfaces=ether3 and area=backbone] use-bfd=yes
+# r1
+/routing/bfd/session/print detail
+/ip/firewall/filter/add chain=input in-interface=ether3 action=drop comment=silent-failure
+/ip/firewall/filter/add chain=forward in-interface=ether3 action=drop comment=silent-failure
+# r3
+/ip/firewall/filter/add chain=input in-interface=ether3 action=drop comment=silent-failure
+/ip/firewall/filter/add chain=forward in-interface=ether3 action=drop comment=silent-failure
+# r1
+/ip/route/print where dst-address=10.255.39.3/32
+/routing/ospf/neighbor/print
+/log/print where message~"bfd down"
+# r3
+/ip/firewall/filter/remove [find comment=silent-failure]
+# r1
+/ip/firewall/filter/remove [find comment=silent-failure]
+/routing/bfd/session/print
+/routing/ospf/neighbor/print
+/ip/route/print where dst-address=10.255.39.3/32
+```
+
+Both ends used min-tx=150ms, min-rx=150ms and multiplier=3, giving a hold time of 450 ms. Default BFD detection on this lab was 200 ms times 5, or 1 second. When the same silent failure occurred, r1 logged `bfd down` and lost 2 of 26 pings. The route through r2 was observed by polling at about 1.2 seconds. Enabling use-bfd briefly resets the OSPF adjacency; wait for Full before testing.
+
+### Before production
+
+- Change authentication on both ends of a link within the same maintenance window.
+- Make user-facing interfaces passive, and allow OSPF and BFD through the firewall only where needed. BFD control packets use UDP port 3784.
+- Test failover with a silent failure as well as a disabled interface.
+- BFD uses processor time on both routers. Start with moderate timers and verify stability under load.
+- Router exports hide authentication keys. Add auth-key to each authenticated template before importing an export.
+- Run `python3 check_ospf39.py` from the lesson folder to check the live lab after completing the demo.
+
+### How the configuration works
+
+- **MTU:** Each database description packet advertises the sending interface's MTU. The receiver rejects a value larger than its own MTU, so the routers hear each other's Hellos but cannot finish synchronizing. Set the same MTU on both ends.
+- **Area:** Hello packets carry the area ID. Routers that disagree on the area cannot form an adjacency. A missing neighbor therefore points first to the settings that Hellos must share.
+- **Passive:** Making lan0 passive stops OSPF Hellos on the user LAN. The network remains part of OSPF and is advertised to the other routers through their active links.
+- **Authentication:** With SHA-256, the router attaches a cryptographic value computed with the shared key. The receiving router computes the value with its own key and discards the packet if the authentication type is missing or the keys differ. Changing only one end therefore breaks the adjacency.
+- **Default failure detection:** Without BFD, OSPF depends on its 40-second dead interval when packets disappear silently. Until that interval expires, r1 may continue sending traffic across the failed link.
+- **BFD:** BFD sends independent control packets. Both ends negotiated 150 ms intervals, and three missed intervals give a 450 ms hold time. use-bfd=yes tells OSPF to react when that BFD session goes down. The firewall must allow BFD control packets, which use UDP port 3784, on the enabled link.
+
+### Lab scripts
+
+Run these commands from stage-08-ospf/lesson-39-ospf-auth-passive-bfd-stuck-neighbors/:
+
+```bash
+python3 lablib39.py --status
+python3 run_gt39.py
+python3 run_gt39.py --keep
+python3 check_ospf39.py
+```
+
+lablib39.py --status checks existing routers. run_gt39.py boots a fresh lab and runs the test sequence; --keep reuses running routers. check_ospf39.py checks the final configured state.

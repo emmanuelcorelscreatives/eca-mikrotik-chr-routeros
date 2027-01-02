@@ -1,0 +1,308 @@
+
+==================== r1: /routing/ospf/interface-template/set [find interfaces=ether3] use-bfd=no ====================
+[r1] /routing/ospf/interface-template/set [find interfaces=ether3] use-bfd=no
+
+
+==================== r1: /routing/bfd/configuration/remove [find] ====================
+[r1] /routing/bfd/configuration/remove [find]
+
+
+==================== r1: /ip/firewall/raw/add chain=prerouting in-interface=ether3 action=drop disabled=yes comment=silent-raw ====================
+[r1] /ip/firewall/raw/add chain=prerouting in-interface=ether3 action=drop disabled=yes comment=silent-raw
+
+
+==================== r3: /routing/ospf/interface-template/set [find interfaces=ether3] use-bfd=no ====================
+[r3] /routing/ospf/interface-template/set [find interfaces=ether3] use-bfd=no
+
+
+==================== r3: /routing/bfd/configuration/remove [find] ====================
+[r3] /routing/bfd/configuration/remove [find]
+
+
+==================== r3: /ip/firewall/raw/add chain=prerouting in-interface=ether3 action=drop disabled=yes comment=silent-raw ====================
+[r3] /ip/firewall/raw/add chain=prerouting in-interface=ether3 action=drop disabled=yes comment=silent-raw
+
+
+==================== r1: /ip/firewall/raw/print ====================
+[r1] /ip/firewall/raw/print
+Flags: X - DISABLED
+0  X ;;; silent-raw
+     chain=prerouting action=drop in-interface=ether3
+
+==================== r1: /ip/firewall/filter/add chain=input in-interface=ether3 action=drop disabled=yes comment=silent-failure ====================
+[r1] /ip/firewall/filter/add chain=input in-interface=ether3 action=drop disabled=yes comment=silent-failure
+
+
+==================== r1: /ip/firewall/filter/add chain=forward in-interface=ether3 action=drop disabled=yes comment=silent-failure ====================
+[r1] /ip/firewall/filter/add chain=forward in-interface=ether3 action=drop disabled=yes comment=silent-failure
+
+
+==================== r3: /ip/firewall/filter/add chain=input in-interface=ether3 action=drop disabled=yes comment=silent-failure ====================
+[r3] /ip/firewall/filter/add chain=input in-interface=ether3 action=drop disabled=yes comment=silent-failure
+
+
+==================== r3: /ip/firewall/filter/add chain=forward in-interface=ether3 action=drop disabled=yes comment=silent-failure ====================
+[r3] /ip/firewall/filter/add chain=forward in-interface=ether3 action=drop disabled=yes comment=silent-failure
+
+
+==================== S8 silent NO-BFD BEFORE ====================
+Flags: D - DYNAMIC; A - ACTIVE; o - OSPF
+Columns: DST-ADDRESS, GATEWAY, ROUTING-TABLE, DISTANCE
+    DST-ADDRESS     GATEWAY            ROUTING-TABLE  DISTANCE
+DAo 10.255.39.3/32  10.39.13.2%ether3  main                110
+Flags: D - DYNAMIC
+0 D instance=ospf-v2 area=backbone interface=ether2 address=10.39.12.2
+    router-id=10.255.39.2 state="Full" state-changes=4 adjacency=10m23s
+    timeout=37s
+ 
+1 D instance=ospf-v2 area=backbone interface=ether3 address=10.39.13.2
+    router-id=10.255.39.3 state="Full" state-changes=5 adjacency=21s
+    timeout=39s
+
+
+==================== S8 silent NO-BFD PING ====================
+    9 10.255.39.3                                                  timeout     
+   10 10.255.39.3                                                  timeout     
+   11 10.255.39.3                                                  timeout     
+   12 10.255.39.3                                                  timeout     
+   13 10.255.39.3                                                  timeout     
+   14 10.255.39.3                                                  timeout     
+   15 10.255.39.3                                                  timeout     
+   16 10.255.39.3                                                  timeout     
+   17 10.255.39.3                                                  timeout     
+   18 10.255.39.3                                                  timeout     
+   19 10.255.39.3                                                  timeout     
+   20 10.255.39.3                                                  timeout     
+   21 10.255.39.3                                                  timeout     
+   22 10.255.39.3                                                  timeout     
+   23 10.255.39.3                                                  timeout     
+   24 10.255.39.3                                                  timeout     
+   25 10.255.39.3                                                  timeout     
+   26 10.255.39.3                                                  timeout     
+   27 10.255.39.3                                                  timeout     
+   28 10.255.39.3                                                  timeout     
+   29 10.255.39.3                                                  timeout     
+   30 10.255.39.3                                                  timeout     
+   31 10.255.39.3                                                  timeout     
+   32 10.255.39.3                                                  timeout     
+   33 10.255.39.3                                                  timeout     
+   34 10.255.39.3                                                  timeout     
+   35 10.255.39.3                                                  timeout     
+   36 10.255.39.3                                                  timeout     
+   37 10.255.39.3                                                  timeout     
+   38 10.255.39.3                                                  timeout     
+   39 10.255.39.3                                                  timeout     
+   40 10.255.39.3                                                  timeout     
+   41 10.255.39.3                                                  timeout     
+   42 10.255.39.3                                                  timeout     
+   43 10.255.39.3                                                  timeout     
+   44 10.255.39.3                                                  timeout     
+   45 10.255.39.3                                                  timeout     
+   46 10.255.39.3                                                  timeout     
+   47 10.255.39.3                                                  timeout     
+   48 10.255.39.3                                                  timeout     
+   49 10.255.39.3                                                  timeout     
+   50 10.255.39.3                                                  timeout     
+   51 10.255.39.3                                                  timeout     
+   52 10.255.39.3                                                  timeout     
+   53 10.255.39.3                                                  timeout     
+   54 10.255.39.3                                                  timeout     
+   55 10.255.39.3                                                  timeout     
+   56 10.255.39.3                                                  timeout     
+   57 10.255.39.3                                                  timeout     
+   58 10.255.39.3                                                  timeout     
+   59 10.255.39.3                                                  timeout     
+   60 10.255.39.3                                                  timeout     
+   61 10.255.39.3                                                  timeout     
+   62 10.255.39.3                                                  timeout     
+   63 10.255.39.3                                                  timeout     
+   64 10.255.39.3                                                  timeout     
+   65 10.255.39.3                                                  timeout     
+   66 10.255.39.3                                                  timeout     
+   67 10.255.39.3                                                  timeout     
+   68 10.255.39.3                                                  timeout     
+   69 10.255.39.3                                                  timeout     
+   70 10.255.39.3                                                  timeout     
+   71 10.255.39.3                                                  timeout     
+   72 10.255.39.3                                                  timeout     
+   73 10.255.39.3                                                  timeout     
+   74 10.255.39.3                                                  timeout     
+   75 10.255.39.3                                                  timeout     
+   76 10.255.39.3                                                  timeout     
+   77 10.255.39.3                                                  timeout     
+   78 10.255.39.3                                                  timeout     
+    sent=20 received=9 packet-loss=55% min-rtt=1ms317us avg-rtt=2ms303us 
+    sent=40 received=9 packet-loss=77% min-rtt=1ms317us avg-rtt=2ms303us 
+    sent=60 received=9 packet-loss=85% min-rtt=1ms317us avg-rtt=2ms303us 
+    sent=80 received=10 packet-loss=87% min-rtt=1ms317us avg-rtt=2ms410us 
+    sent=100 received=30 packet-loss=70% min-rtt=1ms317us avg-rtt=2ms487us 
+
+==================== S8 silent NO-BFD CHANGES ====================
+0.5s route=direct direct-neighbor=Full
+36.0s route=direct direct-neighbor=absent
+36.4s route=via-r2 direct-neighbor=absent
+
+==================== S8 silent NO-BFD LOG ====================
+ 2027-01-02 19:06:32 route,ospf,info ospf-v2 { version: 2 router-id: 10.255.39.1 } backbone { 0.0.0.0 } interface { p2p 10.39.13.1%ether3 } neighbor { router-id: 10.255.39.3 state: Full } timeout
+ 2027-01-02 19:06:32 route,ospf,info ospf-v2 { version: 2 router-id: 10.255.39.1 } backbone { 0.0.0.0 } interface { p2p 10.39.13.1%ether3 } neighbor { router-id: 10.255.39.3 state: Full } state change to Down
+
+==================== S8 silent NO-BFD RESTORED ====================
+Flags: D - DYNAMIC; A - ACTIVE; o - OSPF
+Columns: DST-ADDRESS, GATEWAY, ROUTING-TABLE, DISTANCE
+    DST-ADDRESS     GATEWAY            ROUTING-TABLE  DISTANCE
+DAo 10.255.39.3/32  10.39.13.2%ether3  main                110
+Flags: D - DYNAMIC
+0 D instance=ospf-v2 area=backbone interface=ether2 address=10.39.12.2
+    router-id=10.255.39.2 state="Full" state-changes=4 adjacency=12m4s
+    timeout=36s
+ 
+1 D instance=ospf-v2 area=backbone interface=ether3 address=10.39.13.2
+    router-id=10.255.39.3 state="Full" state-changes=4 adjacency=22s
+    timeout=38s
+
+
+==================== r1: /routing/bfd/configuration/add interfaces=ether3 min-tx=150ms min-rx=150ms multiplier=3 ====================
+[r1] /routing/bfd/configuration/add interfaces=ether3 min-tx=150ms min-rx=150ms multiplier=3
+
+
+==================== r1: /routing/ospf/interface-template/set [find interfaces=ether3 and area=backbone] use-bfd=yes ====================
+[r1] /routing/ospf/interface-template/set [find interfaces=ether3 and area=backbone] use-bfd=yes
+
+
+==================== r3: /routing/bfd/configuration/add interfaces=ether3 min-tx=150ms min-rx=150ms multiplier=3 ====================
+[r3] /routing/bfd/configuration/add interfaces=ether3 min-tx=150ms min-rx=150ms multiplier=3
+
+
+==================== r3: /routing/ospf/interface-template/set [find interfaces=ether3 and area=backbone] use-bfd=yes ====================
+[r3] /routing/ospf/interface-template/set [find interfaces=ether3 and area=backbone] use-bfd=yes
+
+
+==================== r1: /routing/bfd/session/print detail ====================
+[r1] /routing/bfd/session/print detail
+Flags: U - UP
+0  U multihop=no vrf=main remote-address=10.39.13.2%ether3
+     local-address=10.39.13.1%ether3 state=up state-changes=2 uptime=19s
+     desired-tx-interval=150ms actual-tx-interval=150ms required-min-rx=150ms
+     remote-min-rx=150ms remote-min-tx=150ms multiplier=3 hold-time=450ms
+     packets-rx=152 packets-tx=159
+
+==================== r3: /routing/bfd/session/print detail ====================
+[r3] /routing/bfd/session/print detail
+Flags: U - UP
+0  U multihop=no vrf=main remote-address=10.39.13.1%ether3
+     local-address=10.39.13.2%ether3 state=up state-changes=1 uptime=19s
+     desired-tx-interval=150ms actual-tx-interval=150ms required-min-rx=150ms
+     remote-min-rx=150ms remote-min-tx=150ms multiplier=3 hold-time=450ms
+     packets-rx=149 packets-tx=153
+
+==================== S9 silent BFD tuned BEFORE ====================
+Flags: D - DYNAMIC; A - ACTIVE; o - OSPF
+Columns: DST-ADDRESS, GATEWAY, ROUTING-TABLE, DISTANCE
+    DST-ADDRESS     GATEWAY            ROUTING-TABLE  DISTANCE
+DAo 10.255.39.3/32  10.39.13.2%ether3  main                110
+Flags: D - DYNAMIC
+0 D instance=ospf-v2 area=backbone interface=ether2 address=10.39.12.2
+    router-id=10.255.39.2 state="Full" state-changes=4 adjacency=12m34s
+    timeout=36s
+ 
+1 D instance=ospf-v2 area=backbone interface=ether3 address=10.39.13.2
+    router-id=10.255.39.3 state="Full" state-changes=5 adjacency=20s
+    timeout=40s
+Flags: U - UP
+0  U multihop=no vrf=main remote-address=10.39.13.2%ether3
+     local-address=10.39.13.1%ether3 state=up state-changes=2 uptime=19s
+     desired-tx-interval=150ms actual-tx-interval=150ms required-min-rx=150ms
+     remote-min-rx=150ms remote-min-tx=150ms multiplier=3 hold-time=450ms
+     packets-rx=154 packets-tx=161
+
+==================== S9 silent BFD tuned PING ====================
+    9 10.255.39.3                                                  timeout     
+   10 10.255.39.3                                                  timeout     
+    sent=20 received=18 packet-loss=10% min-rtt=856us avg-rtt=1ms863us 
+    sent=26 received=24 packet-loss=7% min-rtt=856us avg-rtt=2ms1us 
+
+==================== S9 silent BFD tuned CHANGES ====================
+0.4s route=direct direct-neighbor=Full
+0.8s route=direct direct-neighbor=absent
+1.2s route=via-r2 direct-neighbor=absent
+
+==================== S9 silent BFD tuned LOG ====================
+ 2027-01-02 19:08:09 route,ospf,info ospf-v2 { version: 2 router-id: 10.255.39.1 } backbone { 0.0.0.0 } interface { p2p 10.39.13.1%ether3 } neighbor { router-id: 10.255.39.3 state: Full } bfd down
+ 2027-01-02 19:08:09 route,ospf,info ospf-v2 { version: 2 router-id: 10.255.39.1 } backbone { 0.0.0.0 } interface { p2p 10.39.13.1%ether3 } neighbor { router-id: 10.255.39.3 state: Full } state change to Down
+
+==================== S9 silent BFD tuned RESTORED ====================
+Flags: D - DYNAMIC; A - ACTIVE; o - OSPF
+Columns: DST-ADDRESS, GATEWAY, ROUTING-TABLE, DISTANCE
+    DST-ADDRESS     GATEWAY            ROUTING-TABLE  DISTANCE
+DAo 10.255.39.3/32  10.39.13.2%ether3  main                110
+Flags: D - DYNAMIC
+0 D instance=ospf-v2 area=backbone interface=ether2 address=10.39.12.2
+    router-id=10.255.39.2 state="Full" state-changes=4 adjacency=13m38s
+    timeout=32s
+ 
+1 D instance=ospf-v2 area=backbone interface=ether3 address=10.39.13.2
+    router-id=10.255.39.3 state="Full" state-changes=4 adjacency=24s
+    timeout=36s
+Flags: U - UP
+0  U multihop=no vrf=main remote-address=10.39.13.2%ether3
+     local-address=10.39.13.1%ether3 state=up state-changes=1 uptime=23s
+     desired-tx-interval=150ms actual-tx-interval=150ms required-min-rx=150ms
+     remote-min-rx=150ms remote-min-tx=150ms multiplier=3 hold-time=450ms
+     packets-rx=175 packets-tx=177
+
+==================== S9 silent BFD tuned repeat BEFORE ====================
+Flags: D - DYNAMIC; A - ACTIVE; o - OSPF
+Columns: DST-ADDRESS, GATEWAY, ROUTING-TABLE, DISTANCE
+    DST-ADDRESS     GATEWAY            ROUTING-TABLE  DISTANCE
+DAo 10.255.39.3/32  10.39.13.2%ether3  main                110
+Flags: D - DYNAMIC
+0 D instance=ospf-v2 area=backbone interface=ether2 address=10.39.12.2
+    router-id=10.255.39.2 state="Full" state-changes=4 adjacency=13m38s
+    timeout=32s
+ 
+1 D instance=ospf-v2 area=backbone interface=ether3 address=10.39.13.2
+    router-id=10.255.39.3 state="Full" state-changes=4 adjacency=24s
+    timeout=36s
+Flags: U - UP
+0  U multihop=no vrf=main remote-address=10.39.13.2%ether3
+     local-address=10.39.13.1%ether3 state=up state-changes=1 uptime=23s
+     desired-tx-interval=150ms actual-tx-interval=150ms required-min-rx=150ms
+     remote-min-rx=150ms remote-min-tx=150ms multiplier=3 hold-time=450ms
+     packets-rx=176 packets-tx=177
+
+==================== S9 silent BFD tuned repeat PING ====================
+    9 10.255.39.3                                                  timeout     
+   10 10.255.39.3                                                  timeout     
+    sent=20 received=18 packet-loss=10% min-rtt=923us avg-rtt=1ms571us 
+    sent=26 received=24 packet-loss=7% min-rtt=923us avg-rtt=1ms643us 
+
+==================== S9 silent BFD tuned repeat CHANGES ====================
+0.7s route=direct direct-neighbor=absent
+1.5s route=via-r2 direct-neighbor=absent
+
+==================== S9 silent BFD tuned repeat LOG ====================
+ 2027-01-02 19:09:13 route,ospf,info ospf-v2 { version: 2 router-id: 10.255.39.1 } backbone { 0.0.0.0 } interface { p2p 10.39.13.1%ether3 } neighbor { router-id: 10.255.39.3 state: Full } bfd down
+ 2027-01-02 19:09:13 route,ospf,info ospf-v2 { version: 2 router-id: 10.255.39.1 } backbone { 0.0.0.0 } interface { p2p 10.39.13.1%ether3 } neighbor { router-id: 10.255.39.3 state: Full } state change to Down
+
+==================== S9 silent BFD tuned repeat RESTORED ====================
+Flags: D - DYNAMIC; A - ACTIVE; o - OSPF
+Columns: DST-ADDRESS, GATEWAY, ROUTING-TABLE, DISTANCE
+    DST-ADDRESS     GATEWAY            ROUTING-TABLE  DISTANCE
+DAo 10.255.39.3/32  10.39.13.2%ether3  main                110
+Flags: D - DYNAMIC
+0 D instance=ospf-v2 area=backbone interface=ether2 address=10.39.12.2
+    router-id=10.255.39.2 state="Full" state-changes=4 adjacency=14m41s
+    timeout=39s
+ 
+1 D instance=ospf-v2 area=backbone interface=ether3 address=10.39.13.2
+    router-id=10.255.39.3 state="Full" state-changes=4 adjacency=17s
+    timeout=33s
+Flags: U - UP
+0  U multihop=no vrf=main remote-address=10.39.13.2%ether3
+     local-address=10.39.13.1%ether3 state=up state-changes=1 uptime=16s
+     desired-tx-interval=150ms actual-tx-interval=150ms required-min-rx=150ms
+     remote-min-rx=150ms remote-min-tx=150ms multiplier=3 hold-time=450ms
+     packets-rx=123 packets-tx=131
+
+==================== DONE ====================
+silent tests complete
